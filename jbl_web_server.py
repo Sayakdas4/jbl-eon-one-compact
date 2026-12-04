@@ -297,6 +297,10 @@ class BridgeRuntime:
         elif action == "optimize":
             mode = str(body.get("mode", "bt"))
             async def _opt():
+                await c.set_master_mute(False)
+                await asyncio.sleep(0.03)
+                await c.set_channel_mute(4, False)
+                await asyncio.sleep(0.03)
                 await c.set_ducking(enabled=False)
                 await asyncio.sleep(0.04)
                 await c.set_ch4_source(mode == "aux")

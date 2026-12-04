@@ -241,19 +241,19 @@
         <div class="mode-grid">
           <button class="mode-tile" onclick="uiOptimize('bt')">
             <b style="color:var(--jbl)">Thumpy BT</b>
-            <span>Clean headroom &bull; -2/-6 dB</span>
+            <span>Bluetooth audio &bull; -2/-6 dB</span>
           </button>
           <button class="mode-tile" onclick="uiOptimize('aux')">
             <b style="color:var(--blue)">Thumpy AUX</b>
-            <span>3.5mm gain boost &bull; +5 dB</span>
+            <span>3.5mm cable only &bull; +5 dB</span>
           </button>
           <button class="mode-tile" onclick="uiApplyPresetCurve('allrounder')">
-            <b style="color:var(--amber)">Heavy Bass</b>
-            <span>+8.5 dB sub &bull; All-rounder</span>
+            <b style="color:var(--amber)">Heavy Bass EQ</b>
+            <span>+8.5 dB sub &bull; Keeps input</span>
           </button>
           <button class="mode-tile" onclick="uiApplyPresetCurve('flat')">
-            <b>Flat / Studio</b>
-            <span>Neutral response &bull; 0 dB</span>
+            <b>Flat / Studio EQ</b>
+            <span>Neutral 0 dB &bull; Keeps input</span>
           </button>
         </div>
       </div>
@@ -821,25 +821,84 @@ async function bridgePost(action, params = {}) {
   return data;
 }
 
+// ---------- In-Flight Coalescing Queue (0ms start, zero backlog) ----------
+const _inflight = {};
+const _pending = {};
+function coalesceOp(key, fn) {
+  _pending[key] = fn;
+  if (_inflight[key]) return;
+  _inflight[key] = true;
+  (async () => {
+    while (_pending[key]) {
+      const next = _pending[key];
+      delete _pending[key];
+      try { await next(); } catch (e) { logLocal("ERR", e.message || String(e)); }
+    }
+    delete _inflight[key];
+  })();
+}
+
 async function webBleConnect() {
   if (!navigator.bluetooth) throw new Error("Web Bluetooth needs Chrome/Edge or iPhone Bluefy (or switch to LAN Bridge).");
   wbDevice = await navigator.bluetooth.requestDevice({
     filters: [{services: [SVC_AUDIO]}],
     optionalServices: [SVC_AUDIO, SVC_BATT, SVC_INFO, "7dd2f744-16c4-4c58-88a4-0fafecC78343".toLowerCase()],
   });
+  wbDevice.addEventListener("gattserverdisconnected", () => {
+    appState.connected = false;
+    renderSpeakerState(appState);
+    logLocal("WEB-BLE", "Speaker disconnected.");
+  });
   const server = await wbDevice.gatt.connect();
   const svcAudio = await server.getPrimaryService(SVC_AUDIO);
-  for (const u of [U_VOL, U_EQ_TUNE, U_EQ_EN, U_EQ_PR, U_CH4_SRC, U_TONE, U_CH_EQ, U_CH_PR, U_PHANTOM, U_MICLINE, U_SENSOR, U_FX_SEND, U_FX_RET, U_DUCK, U_LOCK, U_LOCATE]) {
-    try { wbChars[u] = await svcAudio.getCharacteristic(u); } catch {}
+  // Single roundtrip discovery instead of 16 sequential getCharacteristic calls
+  const allAudioChars = await svcAudio.getCharacteristics();
+  wbChars = {};
+  allAudioChars.forEach(c => { wbChars[c.uuid.toLowerCase()] = c; });
+  await Promise.all([
+    server.getPrimaryService(SVC_BATT).then(s => s.getCharacteristic(U_BATT)).then(c => { wbChars[U_BATT] = c; }).catch(()=>{}),
+    server.getPrimaryService(SVC_INFO).then(s => s.getCharacteristic(U_FW)).then(c => { wbChars[U_FW] = c; }).catch(()=>{}),
+  ]);
+
+  // Subscribe to key live notifications (physical knob turns update UI immediately)
+  for (const u of [U_VOL, U_CH4_SRC, U_EQ_EN, U_EQ_PR, U_LOCK, U_BATT]) {
+    const c = wbChars[u];
+    if (c && c.properties && c.properties.notify) {
+      try {
+        c.addEventListener("characteristicvaluechanged", (ev) => onWebBleNotify(u, new Uint8Array(ev.target.value.buffer)));
+        await c.startNotifications();
+      } catch {}
+    }
   }
-  try { wbChars[U_BATT] = await (await server.getPrimaryService(SVC_BATT)).getCharacteristic(U_BATT); } catch {}
-  try { wbChars[U_FW]   = await (await server.getPrimaryService(SVC_INFO)).getCharacteristic(U_FW); } catch {}
   logLocal("WEB-BLE", "Connected to " + (wbDevice.name || "JBL EON1COMP"));
   await webBleRefresh();
 }
 
+function onWebBleNotify(uuid, bytes) {
+  if (uuid === U_VOL && bytes.length >= 3) {
+    const ch = bytes[0], isMute = bytes[1] !== 0, val = bytes[2];
+    if (ch === 0) { if (isMute) appState.master_mute = val===1; else appState.master_vol = val; }
+    else if (ch >= 1 && ch <= 4) { if (isMute) appState.channel_mutes[ch-1] = val===1; else appState.channel_vols[ch-1] = val; }
+  } else if (uuid === U_CH4_SRC && bytes.length) {
+    appState.ch4_source = bytes[0];
+  } else if (uuid === U_EQ_EN && bytes.length) {
+    appState.eq_enabled = !!bytes[0];
+  } else if (uuid === U_EQ_PR && bytes.length) {
+    appState.eq_preset = bytes[0];
+  } else if (uuid === U_LOCK && bytes.length) {
+    appState.system_locked = !!bytes[0];
+  } else if (uuid === U_BATT && bytes.length) {
+    appState.battery_pct = bytes[0];
+  }
+  renderSpeakerState(appState);
+}
+
 async function webBleRefresh() {
-  const rd = async (u) => wbChars[u] ? new Uint8Array((await wbChars[u].readValue()).buffer) : null;
+  const rd = async (u) => {
+    try { return wbChars[u] ? new Uint8Array((await wbChars[u].readValue()).buffer) : null; }
+    catch { return null; }
+  };
+  // Read essential playback controls first, then secondary params
   const vol = await rd(U_VOL);
   if (vol && vol.length >= 10) {
     appState.master_vol = vol[0]; appState.channel_vols = [vol[1],vol[2],vol[3],vol[4]];
@@ -853,6 +912,9 @@ async function webBleRefresh() {
     appState.eq_bands = Array.from({length:8}, (_,i)=>({ band:i, gain_db:Number(((dv.getUint8(i*5)*0.1)-9).toFixed(1)), freq_hz:dv.getUint16(i*5+1,false), q:Number((dv.getUint16(i*5+3,false)*0.01).toFixed(2)) }));
   }
   const src = await rd(U_CH4_SRC); if (src) appState.ch4_source = src[0];
+  appState.connected = !!(wbDevice && wbDevice.gatt && wbDevice.gatt.connected);
+  renderSpeakerState(appState);
+
   const tn  = await rd(U_TONE); if (tn && tn.length >= 12) { appState.ch_bass = [0,1,2,3].map(i=>tn[i*3]); appState.ch_treble = [0,1,2,3].map(i=>tn[i*3+2]); }
   const ceq = await rd(U_CH_EQ); if (ceq && ceq.length >= 4) appState.ch_eq_enabled = [0,1,2,3].map(i=>!!ceq[i]);
   const cpr = await rd(U_CH_PR); if (cpr && cpr.length >= 4) appState.ch_eq_presets = [0,1,2,3].map(i=>cpr[i]);
@@ -860,15 +922,27 @@ async function webBleRefresh() {
   const ml  = await rd(U_MICLINE); if (ml && ml.length >= 2) appState.mic_line = [ml[0], ml[1]];
   const dk  = await rd(U_DUCK); if (dk && dk.length >= 4) { appState.ducking_threshold=dk[0]; appState.ducking_range=dk[1]; appState.ducking_release=dk[2]; appState.ducking_enabled=!!dk[3]; }
   const bat = await rd(U_BATT); if (bat) appState.battery_pct = bat[0];
-  const fw  = await rd(U_FW); if (fw) appState.firmware = new TextDecoder().decode(fw).replace(/\0/g,"").trim();
+  const fw  = await rd(U_FW);
+  if (fw) {
+    appState.firmware = new TextDecoder().decode(fw).replace(/\0/g,"").trim();
+    const parts = appState.firmware.split("(")[0].split(".").map(Number);
+    if (parts.length >= 3 && (parts[0] < 6 || (parts[0] === 6 && (parts[1] < 3 || (parts[1] === 3 && parts[2] < 4))))) {
+      wbVolLen = 3;
+    }
+  }
   const fx  = await rd(U_FX_RET); if (fx) appState.fx_return = fx[0];
   const lk  = await rd(U_LOCK); if (lk) appState.system_locked = !!lk[0];
-  appState.connected = !!(wbDevice && wbDevice.gatt && wbDevice.gatt.connected);
   renderSpeakerState(appState);
 }
 
+async function webBleWriteChar(c, pkt) {
+  if (!c) throw new Error("Speaker not connected. Tap Connect first.");
+  return c.writeValueWithResponse(pkt);
+}
+
 async function webBleWriteVol(ch, isMute, val) {
-  const c = wbChars[U_VOL]; if (!c) return;
+  const c = wbChars[U_VOL];
+  if (!c) throw new Error("Speaker not connected. Tap Connect first.");
   const pkt6 = new Uint8Array([ch, isMute?1:0, val, 0, 0, 0]), pkt3 = pkt6.slice(0,3);
   if (wbVolLen === 3) return c.writeValueWithResponse(pkt3);
   if (wbVolLen === 6) return c.writeValueWithResponse(pkt6);
@@ -896,14 +970,13 @@ async function uiToggleConnect() {
   } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiRefresh() { try { if (isBridgeMode()) await bridgePost("refresh"); else await webBleRefresh(); } catch (e) { logLocal("ERR", e.message); } }
-async function uiLocate() { try { if (isBridgeMode()) await bridgePost("locate"); else if (wbChars[U_LOCATE]) await wbChars[U_LOCATE].writeValueWithResponse(new Uint8Array([4])); } catch (e) { logLocal("ERR", e.message); } }
+async function uiLocate() { try { if (isBridgeMode()) await bridgePost("locate"); else if (wbChars[U_LOCATE]) await webBleWriteChar(wbChars[U_LOCATE], new Uint8Array([4])); } catch (e) { logLocal("ERR", e.message); } }
 
-let volTimer = {};
 function onSlideVol(ch, val) {
   val = Number(val);
   document.getElementById("dbLbl_"+ch).textContent = fmtDb(val, ch===0);
-  clearTimeout(volTimer[ch]);
-  volTimer[ch] = setTimeout(()=>uiSetVol(ch, val), 70);
+  if (ch === 0) appState.master_vol = val; else appState.channel_vols[ch-1] = val;
+  coalesceOp("vol_"+ch, () => uiSetVol(ch, val));
 }
 function nudgeVol(ch, delta) {
   const el = document.getElementById("volRange_"+ch);
@@ -912,74 +985,88 @@ function nudgeVol(ch, delta) {
   onSlideVol(ch, nxt);
 }
 async function uiSetVol(ch, val) {
-  try { if (isBridgeMode()) await bridgePost("set_vol", {ch, val:Number(val)}); else await webBleWriteVol(ch, false, Number(val)); }
-  catch (e) { logLocal("ERR", e.message); }
+  if (isBridgeMode()) await bridgePost("set_vol", {ch, val:Number(val)});
+  else await webBleWriteVol(ch, false, Number(val));
 }
 async function uiToggleMute(ch) {
   const cur = ch===0 ? appState.master_mute : appState.channel_mutes[ch-1];
+  const nxt = !cur;
+  if (ch === 0) appState.master_mute = nxt; else appState.channel_mutes[ch-1] = nxt;
+  renderSpeakerState(appState);
   try {
-    if (isBridgeMode()) await bridgePost("set_mute", {ch, muted: !cur});
-    else { await webBleWriteVol(ch, true, cur?0:1); await webBleRefresh(); }
+    if (isBridgeMode()) await bridgePost("set_mute", {ch, muted: nxt});
+    else await webBleWriteVol(ch, true, nxt?1:0);
   } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiSetCh4Source(aux) {
+  appState.ch4_source = aux ? 1 : 0;
+  renderSpeakerState(appState);
   try {
     if (isBridgeMode()) await bridgePost("ch4_source", {aux});
-    else if (wbChars[U_CH4_SRC]) { await wbChars[U_CH4_SRC].writeValueWithResponse(new Uint8Array([aux?1:0])); await webBleRefresh(); }
+    else await webBleWriteChar(wbChars[U_CH4_SRC], new Uint8Array([aux?1:0]));
   } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiSetMicLine(ch, line) {
+  appState.mic_line[ch-1] = line ? 1 : 0;
+  renderSpeakerState(appState);
   try {
     if (isBridgeMode()) await bridgePost("mic_line", {ch, line});
-    else if (wbChars[U_MICLINE]) { await wbChars[U_MICLINE].writeValueWithResponse(new Uint8Array([ch-1, line?1:0])); await webBleRefresh(); }
+    else await webBleWriteChar(wbChars[U_MICLINE], new Uint8Array([ch-1, line?1:0]));
   } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiSetPhantom(ch, enabled) {
+  appState.phantom[ch-1] = !!enabled;
   try {
     if (isBridgeMode()) await bridgePost("phantom", {ch, enabled});
-    else if (wbChars[U_PHANTOM]) await wbChars[U_PHANTOM].writeValueWithResponse(new Uint8Array([ch-1, enabled?1:0]));
+    else await webBleWriteChar(wbChars[U_PHANTOM], new Uint8Array([ch-1, enabled?1:0]));
   } catch (e) { logLocal("ERR", e.message); }
 }
-async function uiSetTone(ch, which, dbVal) {
+function uiSetTone(ch, which, dbVal) {
   const step = Math.max(0, Math.min(10, Math.round((Number(dbVal)+9)/1.8)));
   document.getElementById((which==="bass"?"bLbl_":"tLbl_")+ch).textContent = Number(dbVal).toFixed(1);
-  try {
+  if (which === "bass") appState.ch_bass[ch-1] = step; else appState.ch_treble[ch-1] = step;
+  coalesceOp(`tone_${ch}_${which}`, async () => {
     if (isBridgeMode()) await bridgePost("set_tone", {ch, which, db:Number(dbVal)});
-    else if (wbChars[U_TONE]) await wbChars[U_TONE].writeValueWithResponse(new Uint8Array([ch-1, which==="bass"?0:2, step]));
-  } catch (e) { logLocal("ERR", e.message); }
+    else await webBleWriteChar(wbChars[U_TONE], new Uint8Array([ch-1, which==="bass"?0:2, step]));
+  });
 }
-async function uiFlattenCh4() { await uiSetTone(4,"bass",0); await uiSetTone(4,"treble",0); }
+async function uiFlattenCh4() { uiSetTone(4,"bass",0); uiSetTone(4,"treble",0); }
 async function uiSetChEq(ch, enabled) {
+  appState.ch_eq_enabled[ch-1] = !!enabled;
   try {
     if (isBridgeMode()) await bridgePost("ch_eq", {ch, enabled});
-    else if (wbChars[U_CH_EQ]) await wbChars[U_CH_EQ].writeValueWithResponse(new Uint8Array([ch-1, enabled?1:0]));
+    else await webBleWriteChar(wbChars[U_CH_EQ], new Uint8Array([ch-1, enabled?1:0]));
   } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiSetChPreset(ch, idx) {
+  appState.ch_eq_presets[ch-1] = idx;
   try {
     if (isBridgeMode()) await bridgePost("ch_preset", {ch, idx});
-    else if (wbChars[U_CH_PR]) await wbChars[U_CH_PR].writeValueWithResponse(new Uint8Array([ch-1, idx]));
+    else await webBleWriteChar(wbChars[U_CH_PR], new Uint8Array([ch-1, idx]));
   } catch (e) { logLocal("ERR", e.message); }
 }
-async function uiSetFxSend(ch, effect, level) {
-  try {
+function uiSetFxSend(ch, effect, level) {
+  coalesceOp(`fx_${ch}_${effect}`, async () => {
     if (isBridgeMode()) await bridgePost("fx_send", {ch, effect, level:Number(level)});
-    else if (wbChars[U_FX_SEND]) await wbChars[U_FX_SEND].writeValueWithResponse(new Uint8Array([ch-1, ["reverb","chorus","delay"].indexOf(effect), Number(level)]));
-  } catch (e) { logLocal("ERR", e.message); }
+    else await webBleWriteChar(wbChars[U_FX_SEND], new Uint8Array([ch-1, ["reverb","chorus","delay"].indexOf(effect), Number(level)]));
+  });
 }
 async function uiZeroFx() {
   try {
     if (isBridgeMode()) await bridgePost("zero_fx");
     else if (wbChars[U_FX_SEND]) {
-      for (let ch=0; ch<3; ch++) for (let fx=0; fx<3; fx++) await wbChars[U_FX_SEND].writeValueWithResponse(new Uint8Array([ch,fx,0]));
-      await webBleRefresh();
+      for (let ch=0; ch<3; ch++) for (let fx=0; fx<3; fx++) await webBleWriteChar(wbChars[U_FX_SEND], new Uint8Array([ch,fx,0]));
+      appState.fx_sends = [[0,0,0],[0,0,0],[0,0,0]];
+      renderSpeakerState(appState);
     }
   } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiSetEqEnabled(enabled) {
+  appState.eq_enabled = !!enabled;
+  renderSpeakerState(appState);
   try {
     if (isBridgeMode()) await bridgePost("eq_enable", {enabled});
-    else if (wbChars[U_EQ_EN]) await wbChars[U_EQ_EN].writeValueWithResponse(new Uint8Array([enabled?1:0]));
+    else await webBleWriteChar(wbChars[U_EQ_EN], new Uint8Array([enabled?1:0]));
   } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiSetEqPreset(idx) {
@@ -988,61 +1075,113 @@ async function uiSetEqPreset(idx) {
     else if (wbChars[U_EQ_PR]) { await wbChars[U_EQ_PR].writeValueWithResponse(new Uint8Array([idx])); await webBleRefresh(); }
   } catch (e) { logLocal("ERR", e.message); }
 }
-async function uiSendBand(i) {
+function uiSendBand(i) {
   const f = Number(document.getElementById("eqF_"+i).value), g = Number(document.getElementById("eqG_"+i).value), q = Number(document.getElementById("eqQ_"+i).value);
-  if (isBridgeMode()) return bridgePost("eq_band", {band:i, freq_hz:f, gain_db:g, q});
-  if (wbChars[U_EQ_TUNE]) {
-    const pkt = new Uint8Array(6), dv = new DataView(pkt.buffer);
-    dv.setUint8(0, i); dv.setUint8(1, Math.max(0, Math.min(180, Math.round((g+9)*10))));
-    dv.setUint16(2, Math.max(20, Math.min(20000, f)), false); dv.setUint16(4, Math.max(1, Math.min(1600, Math.round(q*100))), false);
-    await wbChars[U_EQ_TUNE].writeValueWithResponse(pkt);
-  }
+  appState.eq_bands[i] = {band:i, freq_hz:f, gain_db:g, q};
+  coalesceOp("eq_"+i, async () => {
+    if (isBridgeMode()) return bridgePost("eq_band", {band:i, freq_hz:f, gain_db:g, q});
+    if (wbChars[U_EQ_TUNE]) {
+      const pkt = new Uint8Array(6), dv = new DataView(pkt.buffer);
+      dv.setUint8(0, i); dv.setUint8(1, Math.max(0, Math.min(180, Math.round((g+9)*10))));
+      dv.setUint16(2, Math.max(20, Math.min(20000, f)), false); dv.setUint16(4, Math.max(1, Math.min(1600, Math.round(q*100))), false);
+      await webBleWriteChar(wbChars[U_EQ_TUNE], pkt);
+    }
+  });
 }
+const _sleep = (ms) => new Promise(r => setTimeout(r, ms));
 async function uiSendAllBands() {
   const bands = Array.from({length:8}, (_,i)=>[+document.getElementById("eqF_"+i).value, +document.getElementById("eqG_"+i).value, +document.getElementById("eqQ_"+i).value]);
   if (isBridgeMode()) return bridgePost("eq_curve", {bands, enabled: document.getElementById("eqEnChk").checked});
-  await uiSetEqPreset(0); await uiSetEqEnabled(document.getElementById("eqEnChk").checked);
-  for (let i=0; i<8; i++) await uiSendBand(i);
-  await webBleRefresh();
+  if (!appState.connected) throw new Error("Not connected to speaker. Tap Connect first.");
+  await webBleWriteChar(wbChars[U_EQ_PR], new Uint8Array([0]));
+  await _sleep(40);
+  await webBleWriteChar(wbChars[U_EQ_EN], new Uint8Array([document.getElementById("eqEnChk").checked?1:0]));
+  await _sleep(30);
+  for (let i=0; i<8; i++) {
+    const [f, g, q] = bands[i];
+    const pkt = new Uint8Array(6), dv = new DataView(pkt.buffer);
+    dv.setUint8(0, i); dv.setUint8(1, Math.max(0, Math.min(180, Math.round((g+9)*10))));
+    dv.setUint16(2, Math.max(20, Math.min(20000, f)), false); dv.setUint16(4, Math.max(1, Math.min(1600, Math.round(q*100))), false);
+    await webBleWriteChar(wbChars[U_EQ_TUNE], pkt);
+    await _sleep(25);
+  }
+  appState.eq_preset = 0;
+  appState.eq_enabled = document.getElementById("eqEnChk").checked;
+  appState.eq_bands = bands.map((b,i)=>({band:i, freq_hz:b[0], gain_db:b[1], q:b[2]}));
+  renderSpeakerState(appState);
 }
 async function uiApplyPresetCurve(key) {
-  const curve = CURVES[key] || CURVES.deep;
-  curve.forEach((b,i)=>{ document.getElementById("eqF_"+i).value=b[0]; document.getElementById("eqG_"+i).value=b[1]; document.getElementById("eqQ_"+i).value=b[2]; onEqEdit(i); });
-  document.getElementById("eqEnChk").checked = true;
-  await uiSendAllBands();
+  try {
+    const curve = CURVES[key] || CURVES.deep;
+    curve.forEach((b,i)=>{ document.getElementById("eqF_"+i).value=b[0]; document.getElementById("eqG_"+i).value=b[1]; document.getElementById("eqQ_"+i).value=b[2]; onEqEdit(i); });
+    document.getElementById("eqEnChk").checked = true;
+    await uiSendAllBands();
+    logLocal("EQ", "Applied " + key + " preset");
+  } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiOptimize(mode) {
   try {
     if (isBridgeMode()) { await bridgePost("optimize", {mode}); return; }
-    await uiSetDucking(false); await uiSetCh4Source(mode==="aux"); await uiFlattenCh4();
-    await uiSetVol(4, mode==="aux"?22:17); await uiSetVol(0, 26); await uiApplyPresetCurve("deep");
+    if (!appState.connected) throw new Error("Not connected to speaker. Tap Connect first.");
+    await webBleWriteVol(0, true, 0);   // Unmute Master
+    await _sleep(25);
+    await webBleWriteVol(4, true, 0);   // Unmute CH4
+    await _sleep(25);
+    await webBleWriteChar(wbChars[U_DUCK], new Uint8Array([3, 0]));
+    await _sleep(25);
+    await webBleWriteChar(wbChars[U_CH4_SRC], new Uint8Array([mode==="aux"?1:0]));
+    await _sleep(25);
+    await webBleWriteChar(wbChars[U_TONE], new Uint8Array([3, 0, 5]));
+    await _sleep(20);
+    await webBleWriteChar(wbChars[U_TONE], new Uint8Array([3, 2, 5]));
+    await _sleep(20);
+    await webBleWriteVol(4, false, mode==="aux"?22:17);
+    await _sleep(25);
+    await webBleWriteVol(0, false, 26);
+    await _sleep(25);
+    appState.master_mute = false; appState.channel_mutes[3] = false;
+    appState.ducking_enabled = false;
+    appState.ch4_source = mode==="aux" ? 1 : 0;
+    appState.ch_bass[3] = 5; appState.ch_treble[3] = 5;
+    appState.channel_vols[3] = mode==="aux" ? 22 : 17;
+    appState.master_vol = 26;
+    await uiApplyPresetCurve("deep");
+    logLocal("MODE", "Applied " + (mode==="aux" ? "Thumpy AUX (+5 dB)" : "Thumpy BT (-2 dB)"));
   } catch (e) { logLocal("ERR", e.message); }
 }
 async function uiSetDucking(enabled) {
-  try { if (isBridgeMode()) await bridgePost("ducking", {enabled}); else if (wbChars[U_DUCK]) await wbChars[U_DUCK].writeValueWithResponse(new Uint8Array([3, enabled?1:0])); }
+  appState.ducking_enabled = !!enabled;
+  try { if (isBridgeMode()) await bridgePost("ducking", {enabled}); else await webBleWriteChar(wbChars[U_DUCK], new Uint8Array([3, enabled?1:0])); }
   catch (e) { logLocal("ERR", e.message); }
 }
-async function uiDuckParam(param, val) {
+function uiDuckParam(param, val) {
   val = Number(val);
-  try {
+  coalesceOp("duck_"+param, async () => {
     if (isBridgeMode()) await bridgePost("ducking", {[param]: val});
-    else if (wbChars[U_DUCK]) await wbChars[U_DUCK].writeValueWithResponse(new Uint8Array([["threshold","range","release"].indexOf(param), val]));
-  } catch (e) { logLocal("ERR", e.message); }
+    else await webBleWriteChar(wbChars[U_DUCK], new Uint8Array([["threshold","range","release"].indexOf(param), val]));
+  });
 }
 async function uiToggleDuckSensor(ch) {
   const cur = !!(appState.ducking_sensors||[true,true,true])[ch-1];
+  appState.ducking_sensors[ch-1] = !cur;
+  renderSpeakerState(appState);
   try {
     if (isBridgeMode()) await bridgePost("ducking_sensor", {ch, enabled: !cur});
-    else if (wbChars[U_SENSOR]) { await wbChars[U_SENSOR].writeValueWithResponse(new Uint8Array([ch-1, cur?0:1])); await webBleRefresh(); }
+    else await webBleWriteChar(wbChars[U_SENSOR], new Uint8Array([ch-1, cur?0:1]));
   } catch (e) { logLocal("ERR", e.message); }
 }
-async function uiSetFxReturn(val) {
+function uiSetFxReturn(val) {
   document.getElementById("fxRetVal").textContent = `${FX_DB[Math.min(32, Number(val))]} dB`;
-  try { if (isBridgeMode()) await bridgePost("fx_return", {val:Number(val)}); else if (wbChars[U_FX_RET]) await wbChars[U_FX_RET].writeValueWithResponse(new Uint8Array([Number(val), 0xff])); }
-  catch (e) { logLocal("ERR", e.message); }
+  appState.fx_return = Number(val);
+  coalesceOp("fx_ret", async () => {
+    if (isBridgeMode()) await bridgePost("fx_return", {val:Number(val)});
+    else await webBleWriteChar(wbChars[U_FX_RET], new Uint8Array([Number(val), 0xff]));
+  });
 }
 async function uiSetSysLock(locked) {
-  try { if (isBridgeMode()) await bridgePost("sys_lock", {locked}); else if (wbChars[U_LOCK]) await wbChars[U_LOCK].writeValueWithResponse(new Uint8Array([locked?1:0])); }
+  appState.system_locked = !!locked;
+  renderSpeakerState(appState);
+  try { if (isBridgeMode()) await bridgePost("sys_lock", {locked}); else await webBleWriteChar(wbChars[U_LOCK], new Uint8Array([locked?1:0])); }
   catch (e) { logLocal("ERR", e.message); }
 }
 
