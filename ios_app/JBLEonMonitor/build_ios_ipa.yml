@@ -1,0 +1,47 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios_app/**"
+
+jobs:
+  build-ipa:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios_app/JBLEonMonitor
+        run: xcodegen generate
+
+      - name: Build Unsigned iOS App
+        working-directory: ios_app/JBLEonMonitor
+        run: |
+          xcodebuild \
+            -project JBLEonMonitor.xcodeproj \
+            -scheme JBLEonMonitor \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package IPA
+        working-directory: ios_app/JBLEonMonitor
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/JBLEonMonitor.app Payload/
+          zip -r JBLEonMonitor-unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JBLEonMonitor-unsigned-ipa
+          path: ios_app/JBLEonMonitor/JBLEonMonitor-unsigned.ipa

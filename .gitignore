@@ -1,0 +1,7 @@
+*.apk
+__pycache__/
+*.pyc
+ios_app/**/build/
+ios_app/**/*.xcodeproj/
+*.ipa
+.DS_Store
