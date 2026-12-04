@@ -1,36 +1,69 @@
 import SwiftUI
 
-private let iosBg = Color.black
-private let iosCard = Color(red: 0.11, green: 0.11, blue: 0.12)       // iOS #1C1C1E
-private let iosCard2 = Color(red: 0.173, green: 0.173, blue: 0.18)    // iOS #2C2C2E
-private let jblOrange = Color(red: 1.0, green: 0.25, blue: 0.04)      // JBL Pro Signature
+private let iosBg = Color(.systemGroupedBackground)
+private let iosCard = Color(.secondarySystemGroupedBackground)
+private let iosCard2 = Color(.tertiarySystemGroupedBackground)
+private let jblOrange = Color(red: 1.0, green: 0.25, blue: 0.04)
 private let jblAmber = Color(red: 1.0, green: 0.62, blue: 0.04)
-private let iosBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
-private let iosGreen = Color(red: 0.19, green: 0.82, blue: 0.35)
+private let iosBlue = Color.blue
+private let iosGreen = Color.green
 
 struct ContentView: View {
     @EnvironmentObject var ble: EonBleManager
+    @State private var selectedTab = 0
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             MonitorHomeView()
                 .tabItem { Label("Speaker", systemImage: "hifispeaker.fill") }
+                .tag(0)
 
-            MixerView()
-                .tabItem { Label("Mixer", systemImage: "slider.horizontal.3") }
+            LazyTabContainer(isActive: selectedTab == 1) {
+                MixerView()
+            }
+            .tabItem { Label("Mixer", systemImage: "slider.horizontal.3") }
+            .tag(1)
 
-            OutputEqView()
-                .tabItem { Label("EQ", systemImage: "chart.xyaxis.line") }
+            LazyTabContainer(isActive: selectedTab == 2) {
+                OutputEqView()
+            }
+            .tabItem { Label("EQ", systemImage: "chart.xyaxis.line") }
+            .tag(2)
 
-            ProSettingsView()
-                .tabItem { Label("FX & Pro", systemImage: "dial.medium.fill") }
+            LazyTabContainer(isActive: selectedTab == 3) {
+                ProSettingsView()
+            }
+            .tabItem { Label("FX & Pro", systemImage: "dial.medium.fill") }
+            .tag(3)
         }
         .tint(jblOrange)
-        .preferredColorScheme(.dark)
     }
 }
 
-// MARK: - Shared JBL Header Badge & Components
+/// Defers mounting heavy tab hierarchies until first visited.
+struct LazyTabContainer<Content: View>: View {
+    let isActive: Bool
+    @ViewBuilder let content: () -> Content
+    @State private var hasLoaded = false
+
+    var body: some View {
+        Group {
+            if hasLoaded {
+                content()
+            } else {
+                ProgressView("Loading...")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(iosBg.ignoresSafeArea())
+            }
+        }
+        .onAppear {
+            if isActive && !hasLoaded { hasLoaded = true }
+        }
+        .onChange(of: isActive) { active in
+            if active && !hasLoaded { hasLoaded = true }
+        }
+    }
+}
 
 struct JblBrandPill: View {
     var body: some View {
@@ -58,7 +91,7 @@ struct MonitorHomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                LazyVStack(spacing: 16) {
                     heroRingCard
                     quickModesCard
                     liveOverviewCard
@@ -70,14 +103,11 @@ struct MonitorHomeView: View {
             .background(iosBg.ignoresSafeArea())
             .navigationTitle("Monitor")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    JblBrandPill()
-                }
+                ToolbarItem(placement: .topBarLeading) { JblBrandPill() }
                 ToolbarItem(placement: .topBarTrailing) {
                     if ble.isConnected {
                         Button { ble.locateSpeaker() } label: {
-                            Image(systemName: "light.beacon.max.fill")
-                                .foregroundStyle(jblOrange)
+                            Image(systemName: "light.beacon.max.fill").foregroundStyle(jblOrange)
                         }
                     }
                 }
@@ -92,7 +122,7 @@ struct MonitorHomeView: View {
         case .amber: jblAmber
         case .red: .red
         case .muted: .gray
-        case .idle: Color.white.opacity(0.2)
+        case .idle: Color.secondary.opacity(0.35)
         }
 
         return VStack(spacing: 14) {
@@ -119,11 +149,9 @@ struct MonitorHomeView: View {
                 }
             }
 
-            // Visual JBL Knob Ring Status + Master Volume Quick Control
             HStack(spacing: 16) {
                 ZStack {
-                    Circle()
-                        .stroke(ringColor.opacity(0.22), lineWidth: 10)
+                    Circle().stroke(ringColor.opacity(0.22), lineWidth: 10)
                     Circle()
                         .trim(from: 0, to: ble.isConnected ? max(0.04, Double(ble.state.masterVol) / 32.0) : 0)
                         .stroke(ringColor, style: StrokeStyle(lineWidth: 10, lineCap: .round))
@@ -143,7 +171,7 @@ struct MonitorHomeView: View {
                         .font(.caption.bold())
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(ringColor.opacity(0.2))
+                        .background(ringColor.opacity(0.18))
                         .foregroundStyle(ringColor)
                         .clipShape(Capsule())
 
@@ -154,28 +182,24 @@ struct MonitorHomeView: View {
                 }
             }
 
-            // Scan / Connect / Sync / Disconnect Bar
             HStack(spacing: 10) {
-                Button {
-                    ble.startScan()
-                } label: {
-                    Label(ble.isScanning ? "Scanning..." : "Scan", systemImage: "dot.radiowaves.left.and.right")
-                        .frame(maxWidth: .infinity)
+                Button { ble.startScan() } label: {
+                    HStack {
+                        if ble.isScanning { ProgressView().controlSize(.small) }
+                        Label(ble.isScanning ? "Scanning..." : "Scan", systemImage: "dot.radiowaves.left.and.right")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(jblOrange)
 
                 if ble.isConnected {
-                    Button {
-                        ble.refreshAll()
-                    } label: {
+                    Button { ble.refreshAll() } label: {
                         Label("Sync", systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.bordered)
 
-                    Button(role: .destructive) {
-                        ble.disconnect()
-                    } label: {
+                    Button(role: .destructive) { ble.disconnect() } label: {
                         Label("Disconnect", systemImage: "xmark.circle")
                     }
                     .buttonStyle(.bordered)
@@ -183,14 +207,11 @@ struct MonitorHomeView: View {
             }
 
             if !ble.isConnected && !ble.discovered.isEmpty {
-                VStack(spacing: 8) {
+                LazyVStack(spacing: 8) {
                     ForEach(ble.discovered) { item in
-                        Button {
-                            ble.connect(item)
-                        } label: {
+                        Button { ble.connect(item) } label: {
                             HStack {
-                                Image(systemName: "hifispeaker.2.fill")
-                                    .foregroundStyle(jblOrange)
+                                Image(systemName: "hifispeaker.2.fill").foregroundStyle(jblOrange)
                                 VStack(alignment: .leading) {
                                     Text(item.name).font(.subheadline.bold())
                                     Text("Signal \(item.rssi) dBm").font(.caption2).foregroundStyle(.secondary)
@@ -225,39 +246,16 @@ struct MonitorHomeView: View {
                 .foregroundStyle(.secondary)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                modeTile(
-                    title: "Thumpy BT",
-                    subtitle: "Clean headroom • -2/-6 dB",
-                    icon: "antenna.radiowaves.left.and.right",
-                    tint: jblOrange
-                ) {
+                modeTile(title: "Thumpy BT", subtitle: "Bluetooth • -2/-6 dB", icon: "antenna.radiowaves.left.and.right", tint: jblOrange) {
                     ble.optimize(auxMode: false)
                 }
-
-                modeTile(
-                    title: "Thumpy AUX",
-                    subtitle: "3.5mm gain boost • +5 dB",
-                    icon: "cable.coaxial",
-                    tint: iosBlue
-                ) {
+                modeTile(title: "Thumpy AUX", subtitle: "3.5mm cable • +5 dB", icon: "cable.coaxial", tint: iosBlue) {
                     ble.optimize(auxMode: true)
                 }
-
-                modeTile(
-                    title: "Heavy Bass",
-                    subtitle: "+8.5 dB sub • All-rounder",
-                    icon: "speaker.wave.3.fill",
-                    tint: jblAmber
-                ) {
+                modeTile(title: "Heavy Bass EQ", subtitle: "+8.5 dB sub • Keeps input", icon: "speaker.wave.3.fill", tint: jblAmber) {
                     ble.applyOutputEqCurve(EonTables.allRounderBassBands, enable: true, name: "All-Rounder Heavy Bass")
                 }
-
-                modeTile(
-                    title: "Flat / Studio",
-                    subtitle: "Neutral response • 0 dB",
-                    icon: "waveform",
-                    tint: .gray
-                ) {
+                modeTile(title: "Flat / Studio EQ", subtitle: "Neutral 0 dB • Keeps input", icon: "waveform", tint: .secondary) {
                     ble.applyOutputEqCurve(EonTables.flatBands, enable: true, name: "Flat EQ")
                 }
             }
@@ -272,16 +270,9 @@ struct MonitorHomeView: View {
     private func modeTile(title: String, subtitle: String, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(tint)
-                Text(title)
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                Image(systemName: icon).font(.title3).foregroundStyle(tint)
+                Text(title).font(.subheadline.bold()).foregroundStyle(.primary)
+                Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
@@ -294,15 +285,13 @@ struct MonitorHomeView: View {
     private var liveOverviewCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("LIVE CHANNELS")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
+                Text("LIVE CHANNELS").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 Spacer()
                 Text(ble.state.ch4SourceAux ? "CH4: 3.5mm AUX" : "CH4: Bluetooth")
                     .font(.caption2.bold())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(iosBlue.opacity(0.2))
+                    .background(iosBlue.opacity(0.18))
                     .foregroundStyle(iosBlue)
                     .clipShape(Capsule())
             }
@@ -310,17 +299,10 @@ struct MonitorHomeView: View {
             ForEach(0..<4, id: \.self) { i in
                 let info = i == 3 ? (ble.state.ch4SourceAux ? "AUX" : "BT") : (i < 2 ? (ble.state.micLine[i] == 1 ? "Line" : "Mic") : "Inst")
                 HStack {
-                    Text("CH\(i + 1)")
-                        .font(.subheadline.bold())
-                        .frame(width: 40, alignment: .leading)
-                    Text(info)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, alignment: .leading)
+                    Text("CH\(i + 1)").font(.subheadline.bold()).frame(width: 40, alignment: .leading)
+                    Text(info).font(.caption).foregroundStyle(.secondary).frame(width: 44, alignment: .leading)
                     Spacer()
-                    Text("B \(SpeakerState.toneDbString(ble.state.chBass[i]))")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    Text("B \(SpeakerState.toneDbString(ble.state.chBass[i]))").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                     Text(ble.state.channelMutes[i] ? "MUTED" : ble.state.channelDbString(i))
                         .font(.subheadline.monospacedDigit().bold())
                         .foregroundStyle(ble.state.channelMutes[i] ? .red : .primary)
@@ -340,20 +322,13 @@ struct MonitorHomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Spacer()
-                    Button("Clear") { ble.logs.removeAll() }
-                        .font(.caption)
-                        .foregroundStyle(jblOrange)
+                    Button("Clear") { ble.logs.removeAll() }.font(.caption).foregroundStyle(jblOrange)
                 }
                 if ble.logs.isEmpty {
-                    Text("No events yet.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text("No events yet.").font(.caption).foregroundStyle(.secondary)
                 } else {
                     ForEach(Array(ble.logs.suffix(16).enumerated()), id: \.offset) { _, line in
-                        Text(line)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(line).font(.caption2.monospaced()).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
@@ -373,7 +348,7 @@ struct MixerView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
+                Section("Master Volume") {
                     faderCard(
                         title: "Master Out",
                         subtitle: ble.state.systemLocked ? "Hardware Knobs Locked" : "Main Output Level",
@@ -384,11 +359,9 @@ struct MixerView: View {
                         onChange: { ble.setMasterVolume($0) },
                         onToggleMute: { ble.setMasterMute(!ble.state.masterMute) }
                     )
-                } header: {
-                    Text("Master Volume")
                 }
 
-                Section {
+                Section("Input Channels") {
                     ForEach(0..<4, id: \.self) { i in
                         let names = ["CH1 • Mic / Line", "CH2 • Mic / Line", "CH3 • Line / Guitar", "CH4 • BT / 3.5mm AUX"]
                         VStack(spacing: 10) {
@@ -404,16 +377,13 @@ struct MixerView: View {
                             )
 
                             DisclosureGroup("Tone, EQ & Input Options") {
-                                channelExtras(chIndex: i)
-                                    .padding(.top, 8)
+                                channelExtras(chIndex: i).padding(.top, 8)
                             }
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 4)
                     }
-                } header: {
-                    Text("Input Channels")
                 }
             }
             .listStyle(.insetGrouped)
@@ -458,12 +428,8 @@ struct MixerView: View {
                 }
                 .buttonStyle(.plain)
 
-                Slider(
-                    value: Binding(get: { Double(stepVal) }, set: { onChange(Int($0)) }),
-                    in: 0...32,
-                    step: 1
-                )
-                .tint(accent)
+                Slider(value: Binding(get: { Double(stepVal) }, set: { onChange(Int($0)) }), in: 0...32, step: 1)
+                    .tint(accent)
 
                 Button { onChange(min(32, stepVal + 1)) } label: {
                     Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(accent)
@@ -497,7 +463,7 @@ struct MixerView: View {
                 }
                 .pickerStyle(.segmented)
 
-                Toggle("+48V Phantom Power (Condenser Mics)", isOn: Binding(
+                Toggle("+48V Phantom Power", isOn: Binding(
                     get: { ble.state.phantom[chIndex] },
                     set: { ble.setPhantom(chIndex + 1, enabled: $0) }
                 ))
@@ -507,8 +473,7 @@ struct MixerView: View {
 
             HStack {
                 Text("Bass \(SpeakerState.toneDbString(ble.state.chBass[chIndex]))")
-                    .font(.caption.monospacedDigit())
-                    .frame(width: 96, alignment: .leading)
+                    .font(.caption.monospacedDigit()).frame(width: 96, alignment: .leading)
                 Slider(value: Binding(
                     get: { Double(ble.state.chBass[chIndex] - 5) * 1.8 },
                     set: { ble.setChannelTone(ch1to4: chIndex + 1, isTreble: false, dbValue: $0) }
@@ -518,8 +483,7 @@ struct MixerView: View {
 
             HStack {
                 Text("Treble \(SpeakerState.toneDbString(ble.state.chTreble[chIndex]))")
-                    .font(.caption.monospacedDigit())
-                    .frame(width: 96, alignment: .leading)
+                    .font(.caption.monospacedDigit()).frame(width: 96, alignment: .leading)
                 Slider(value: Binding(
                     get: { Double(ble.state.chTreble[chIndex] - 5) * 1.8 },
                     set: { ble.setChannelTone(ch1to4: chIndex + 1, isTreble: true, dbValue: $0) }
@@ -531,8 +495,7 @@ struct MixerView: View {
                 get: { ble.state.chEqEnabled[chIndex] },
                 set: { ble.setChannelEqEnabled(chIndex + 1, enabled: $0) }
             ))
-            .font(.caption)
-            .tint(iosGreen)
+            .font(.caption).tint(iosGreen)
 
             Picker("Channel Preset", selection: Binding(
                 get: { ble.state.chEqPresets[chIndex] },
@@ -555,8 +518,7 @@ struct MixerView: View {
                     ble.setChannelTone(ch1to4: 4, isTreble: false, dbValue: 0.0)
                     ble.setChannelTone(ch1to4: 4, isTreble: true, dbValue: 0.0)
                 }
-                .font(.caption.bold())
-                .foregroundStyle(jblOrange)
+                .font(.caption.bold()).foregroundStyle(jblOrange)
             }
         }
     }
@@ -564,8 +526,7 @@ struct MixerView: View {
     private func fxMiniSlider(label: String, val: Int, onChange: @escaping (Int) -> Void) -> some View {
         VStack(spacing: 2) {
             Text("\(label) \(val)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-            Slider(value: Binding(get: { Double(val) }, set: { onChange(Int($0)) }), in: 0...32, step: 1)
-                .tint(iosBlue)
+            Slider(value: Binding(get: { Double(val) }, set: { onChange(Int($0)) }), in: 0...32, step: 1).tint(iosBlue)
         }
     }
 }
@@ -578,14 +539,13 @@ struct OutputEqView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                LazyVStack(spacing: 14) {
                     VStack(spacing: 12) {
                         Toggle("8-Band Output EQ", isOn: Binding(
                             get: { ble.state.eqEnabled },
                             set: { ble.setOutputEqEnabled($0) }
                         ))
-                        .font(.headline)
-                        .tint(iosGreen)
+                        .font(.headline).tint(iosGreen)
 
                         HStack {
                             Text("Speaker Preset").foregroundStyle(.secondary)
@@ -598,8 +558,7 @@ struct OutputEqView: View {
                                     Text(EonTables.outputEqPresets[idx]).tag(idx)
                                 }
                             }
-                            .pickerStyle(.menu)
-                            .tint(jblOrange)
+                            .pickerStyle(.menu).tint(jblOrange)
                         }
 
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -607,14 +566,12 @@ struct OutputEqView: View {
                                 Button("Thumpy Clean") {
                                     ble.applyOutputEqCurve(EonTables.deepBassBands, enable: true, name: "Thumpy Clean Headroom")
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .tint(jblOrange)
+                                .buttonStyle(.borderedProminent).tint(jblOrange)
 
                                 Button("All-Rounder Bass") {
                                     ble.applyOutputEqCurve(EonTables.allRounderBassBands, enable: true, name: "All-Rounder Bass")
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .tint(jblAmber)
+                                .buttonStyle(.borderedProminent).tint(jblAmber)
 
                                 Button("Pure Heavy Bass") {
                                     ble.applyOutputEqCurve(EonTables.pureHeavyBassBands, enable: true, name: "Pure Heavy Bass")
@@ -642,9 +599,7 @@ struct OutputEqView: View {
                         let b = ble.state.eqBands[idx]
                         VStack(spacing: 8) {
                             HStack {
-                                Text("Band \(idx + 1)")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(jblOrange)
+                                Text("Band \(idx + 1)").font(.subheadline.bold()).foregroundStyle(jblOrange)
                                 Spacer()
                                 Text("\(b.freqHz) Hz  •  \(String(format: "%+.1f", b.gainDb)) dB  •  Q \(String(format: "%.2f", b.q))")
                                     .font(.caption.monospacedDigit().bold())
@@ -659,8 +614,7 @@ struct OutputEqView: View {
                                         upd.gainDb = (val * 2).rounded() / 2
                                         ble.sendOutputEqBand(upd)
                                     }
-                                ), in: -9.0...9.0, step: 0.5)
-                                .tint(jblOrange)
+                                ), in: -9.0...9.0, step: 0.5).tint(jblOrange)
                             }
 
                             HStack(spacing: 12) {
@@ -671,8 +625,7 @@ struct OutputEqView: View {
                                         upd.freqHz = val
                                         ble.sendOutputEqBand(upd)
                                     }
-                                ), in: 20...20000, step: b.freqHz < 300 ? 5 : 50)
-                                .font(.caption)
+                                ), in: 20...20000, step: b.freqHz < 300 ? 5 : 50).font(.caption)
 
                                 Stepper("Q: \(String(format: "%.1f", b.q))", value: Binding(
                                     get: { ble.state.eqBands[idx].q },
@@ -681,8 +634,7 @@ struct OutputEqView: View {
                                         upd.q = (val * 10).rounded() / 10
                                         ble.sendOutputEqBand(upd)
                                     }
-                                ), in: 0.2...16.0, step: 0.1)
-                                .font(.caption)
+                                ), in: 0.2...16.0, step: 0.1).font(.caption)
                             }
                         }
                         .padding(14)
@@ -699,17 +651,15 @@ struct OutputEqView: View {
 
     private var eqCurveCanvas: some View {
         Canvas { ctx, size in
-            let w = size.width
-            let h = size.height
-            let lmin = log10(20.0)
-            let lmax = log10(20000.0)
+            let w = size.width, h = size.height
+            let lmin = log10(20.0), lmax = log10(20000.0)
 
             for db in [-6.0, 0.0, 6.0] {
                 let y = ((12.0 - db) / 24.0) * h
                 var line = Path()
                 line.move(to: CGPoint(x: 0, y: y))
                 line.addLine(to: CGPoint(x: w, y: y))
-                ctx.stroke(line, with: .color(db == 0 ? .white.opacity(0.25) : .white.opacity(0.08)), lineWidth: 1)
+                ctx.stroke(line, with: .color(db == 0 ? Color.secondary.opacity(0.45) : Color.secondary.opacity(0.18)), lineWidth: 1)
             }
 
             var curve = Path()
@@ -719,8 +669,7 @@ struct OutputEqView: View {
                 let freq = pow(10.0, lmin + t * (lmax - lmin))
                 let total = ble.state.eqBands.reduce(0.0) { $0 + EonCodec.peakingEqResponseDb(freqHz: freq, band: $1) }
                 let clamped = max(-12.0, min(12.0, total))
-                let x = t * w
-                let y = ((12.0 - clamped) / 24.0) * h
+                let x = t * w, y = ((12.0 - clamped) / 24.0) * h
                 if step == 0 {
                     curve.move(to: CGPoint(x: x, y: y))
                     fillPath.move(to: CGPoint(x: x, y: h * 0.5))
@@ -739,14 +688,24 @@ struct OutputEqView: View {
     }
 }
 
-// MARK: - Tab 4: FX, Ducking, Lock & Sync
+// MARK: - Tab 4: Appearance, FX, Ducking & Lock
 
 struct ProSettingsView: View {
     @EnvironmentObject var ble: EonBleManager
+    @AppStorage("appTheme") private var appThemeRaw: String = AppThemePreference.system.rawValue
 
     var body: some View {
         NavigationStack {
             Form {
+                Section("Appearance") {
+                    Picker("Theme", selection: $appThemeRaw) {
+                        ForEach(AppThemePreference.allCases) { pref in
+                            Text(pref.title).tag(pref.rawValue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
                 Section("Voiceover Ducking") {
                     Toggle("Enable Ducking (Keep OFF for music bass)", isOn: Binding(
                         get: { ble.state.duckingEnabled },
@@ -777,8 +736,7 @@ struct ProSettingsView: View {
                                 get: { ble.state.duckingSensors[i] },
                                 set: { ble.setDuckingSensor(i + 1, enabled: $0) }
                             ))
-                            .toggleStyle(.button)
-                            .tint(jblOrange)
+                            .toggleStyle(.button).tint(jblOrange)
                         }
                     }
                 }
@@ -793,8 +751,7 @@ struct ProSettingsView: View {
                     Slider(value: Binding(
                         get: { Double(ble.state.fxReturn) },
                         set: { ble.setFxReturn(Int($0)) }
-                    ), in: 0...32, step: 1)
-                    .tint(iosBlue)
+                    ), in: 0...32, step: 1).tint(iosBlue)
 
                     Button("Zero All CH1–CH3 FX Sends", role: .destructive) {
                         ble.zeroAllFxSends()
@@ -808,9 +765,7 @@ struct ProSettingsView: View {
                     ))
                     .tint(jblAmber)
 
-                    Button {
-                        ble.locateSpeaker()
-                    } label: {
+                    Button { ble.locateSpeaker() } label: {
                         Label("Locate Speaker (Flash LEDs)", systemImage: "light.beacon.max.fill")
                     }
 

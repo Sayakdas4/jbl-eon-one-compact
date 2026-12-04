@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta id="metaThemeColor" name="theme-color" content="#000000" />
+  <link rel="icon" type="image/png" href="/assets/jbl_logo.png" />
+  <title>JBL EON ONE Compact</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #000000;
+      --card: #1c1c1e;
+      --card2: #2c2c2e;
+      --seg-bg: #141416;
+      --nav-bg: rgba(18, 18, 20, 0.90);
+      --tab-bg: rgba(20, 20, 22, 0.94);
+      --track-bg: #0b0b0d;
+      --sep: rgba(255, 255, 255, 0.11);
+      --fg: #ffffff;
+      --muted: #98989f;
+      --jbl: #ff3b00;
+      --blue: #0a84ff;
+      --green: #30d158;
+      --amber: #ff9f0a;
+      --red: #ff453a;
+      --shadow: none;
+      --eon-filter: none;
+      --grid-line: rgba(255, 255, 255, 0.09);
+      --grid-zero: rgba(255, 255, 255, 0.25);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) {
+        --bg: #f2f2f7;
+        --card: #ffffff;
+        --card2: #e9e9ee;
+        --seg-bg: #dcdce2;
+        --nav-bg: rgba(249, 249, 251, 0.90);
+        --tab-bg: rgba(249, 249, 251, 0.95);
+        --track-bg: #e2e2e8;
+        --sep: rgba(60, 60, 67, 0.14);
+        --fg: #111114;
+        --muted: #636368;
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+        --eon-filter: brightness(0.26) contrast(1.4);
+        --grid-line: rgba(0, 0, 0, 0.08);
+        --grid-zero: rgba(0, 0, 0, 0.25);
+      }
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f2f2f7;
+      --card: #ffffff;
+      --card2: #e9e9ee;
+      --seg-bg: #dcdce2;
+      --nav-bg: rgba(249, 249, 251, 0.90);
+      --tab-bg: rgba(249, 249, 251, 0.95);
+      --track-bg: #e2e2e8;
+      --sep: rgba(60, 60, 67, 0.14);
+      --fg: #111114;
+      --muted: #636368;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+      --eon-filter: brightness(0.26) contrast(1.4);
+      --grid-line: rgba(0, 0, 0, 0.08);
+      --grid-zero: rgba(0, 0, 0, 0.25);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    input, select, .log-box { user-select: text; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      padding-bottom: 82px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .ios-nav {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--nav-bg);
+      backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 0.5px solid var(--sep);
+      padding: 10px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .jbl-brand { display: flex; align-items: center; gap: 8px; }
+    .jbl-logo-img { width: 30px; height: 30px; border-radius: 7px; object-fit: cover; }
+    .eon-wordmark { height: 17px; width: auto; object-fit: contain; filter: var(--eon-filter); transition: filter 0.2s ease; }
+    .nav-actions { display: flex; align-items: center; gap: 6px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--card2); color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .pill.ok { background: rgba(48,209,88,0.18); color: var(--green); }
+    .pill.warn { background: rgba(255,159,10,0.18); color: var(--amber); }
+    .pill.bad { background: rgba(255,69,58,0.18); color: var(--red); }
+    .pill.blue { background: rgba(10,132,255,0.18); color: var(--blue); }
+
+    .container { max-width: 820px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    .ios-card {
+      background: var(--card); border-radius: 18px; padding: 15px 16px;
+      border: 0.5px solid var(--sep); box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 12px;
+      content-visibility: auto; contain-intrinsic-size: 180px;
+    }
+    .sec-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sec-title { font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: var(--muted); text-transform: uppercase; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    button, select, input[type="number"] {
+      font: inherit; color: var(--fg); background: var(--card2);
+      border: 0.5px solid var(--sep); border-radius: 10px; padding: 8px 12px;
+    }
+    button { font-weight: 600; font-size: 13px; cursor: pointer; transition: transform 0.08s, opacity 0.15s; }
+    button:active { transform: scale(0.97); opacity: 0.85; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.jbl { background: var(--jbl); color: #fff; border-color: var(--jbl); }
+    button.blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+    button.danger { background: var(--red); color: #fff; border-color: var(--red); }
+    button.chip { padding: 6px 11px; border-radius: 999px; font-size: 12px; }
+
+    .hero-grid { display: flex; align-items: center; gap: 16px; }
+    .ring-wrap { position: relative; width: 96px; height: 96px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .ring-wrap svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+    .ring-center { text-align: center; }
+    .ring-db { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .ring-lbl { font-size: 9px; font-weight: 700; color: var(--muted); letter-spacing: 0.6px; }
+
+    .mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .mode-tile {
+      background: var(--card2); border-radius: 14px; padding: 12px; text-align: left;
+      border: 0.5px solid var(--sep); display: flex; flex-direction: column; gap: 4px;
+    }
+    .mode-tile b { font-size: 14px; }
+    .mode-tile span { font-size: 11px; color: var(--muted); }
+
+    .seg { display: inline-flex; background: var(--seg-bg); padding: 3px; border-radius: 10px; border: 0.5px solid var(--sep); }
+    .seg button { background: transparent; border: none; border-radius: 8px; padding: 6px 12px; font-size: 12px; color: var(--muted); }
+    .seg button.active { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
+
+    .fader-ctrl { display: flex; align-items: center; gap: 10px; }
+    .step-btn {
+      width: 30px; height: 30px; padding: 0; border-radius: 999px; font-size: 16px; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    input[type="range"] { flex: 1; accent-color: var(--jbl); height: 6px; padding: 0; border: none; background: transparent; }
+    input[type="checkbox"].ios-switch {
+      appearance: none; -webkit-appearance: none; width: 46px; height: 28px;
+      background: #8e8e93; border-radius: 999px; position: relative; border: none; cursor: pointer; flex-shrink: 0; transition: background 0.2s;
+    }
+    input[type="checkbox"].ios-switch::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px;
+      background: #fff; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    input[type="checkbox"].ios-switch:checked { background: var(--green); }
+    input[type="checkbox"].ios-switch:checked::after { transform: translateX(18px); }
+
+    .vu-row { display: grid; grid-template-columns: 32px 1fr 58px; align-items: center; gap: 8px; }
+    .vu-track { height: 10px; background: var(--track-bg); border-radius: 999px; overflow: hidden; }
+    .vu-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.06s linear; }
+
+    details { background: var(--card2); border-radius: 12px; padding: 9px 12px; }
+    summary { font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+
+    canvas { width: 100%; height: 185px; background: var(--track-bg); border-radius: 12px; border: 0.5px solid var(--sep); display: block; }
+    .eq-band-card { background: var(--card2); border-radius: 14px; padding: 11px 13px; display: flex; flex-direction: column; gap: 8px; }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+
+    .lazy-skeleton {
+      height: 140px; border-radius: 18px; border: 0.5px solid var(--sep);
+      background: linear-gradient(90deg, var(--card) 25%, var(--card2) 50%, var(--card) 75%);
+      background-size: 200% 100%; animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .ios-tabbar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      background: var(--tab-bg);
+      backdrop-filter: saturate(180%) blur(20px);
+      border-top: 0.5px solid var(--sep);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 6px 4px;
+    }
+    .tab-item {
+      background: transparent; border: none; color: var(--muted); padding: 4px 2px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 600;
+    }
+    .tab-item svg { width: 22px; height: 22px; fill: currentColor; }
+    .tab-item.active { color: var(--jbl); }
+
+    .hidden { display: none !important; }
+    .log-box {
+      background: var(--track-bg); border-radius: 10px; padding: 8px 10px; height: 120px;
+      overflow-y: auto; font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="ios-nav">
+    <div class="jbl-brand">
+      <img class="jbl-logo-img" src="/assets/jbl_logo.png" alt="JBL" loading="lazy" decoding="async" />
+      <img class="eon-wordmark" src="/assets/eon_logo.png" alt="EON ONE COMPACT" loading="lazy" decoding="async" />
+    </div>
+    <div class="nav-actions">
+      <span id="hdrBat" class="pill">--%</span>
+      <span id="hdrBle" class="pill bad">OFFLINE</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="tab-home">
+      <div class="ios-card">
+        <div class="row">
+          <div>
+            <div id="spkTitle" style="font-size:17px;font-weight:700;">Speaker Offline</div>
+            <div id="spkSub" style="font-size:12px;color:var(--muted);">Ready to connect via Windows BLE</div>
+          </div>
+          <button class="chip" onclick="uiLocate()">Locate</button>
+        </div>
+
+        <div class="hero-grid">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" fill="none" stroke="var(--sep)" stroke-width="9"/>
+              <circle id="ringArc" cx="50" cy="50" r="42" fill="none" stroke="#98989f" stroke-width="9" stroke-linecap="round"
+                stroke-dasharray="264" stroke-dashoffset="264"/>
+            </svg>
+            <div class="ring-center">
+              <div id="ringDb" class="ring-db">-- dB</div>
+              <div class="ring-lbl">MASTER</div>
+            </div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+            <div><span id="headroomBadge" class="pill">STANDBY</span></div>
+            <div id="headroomText" style="font-size:12px;color:var(--muted);line-height:1.4;">
+              Click Connect to monitor live speaker headroom, battery, and mixer state.
+            </div>
+          </div>
+        </div>
+
+        <div class="row-wrap">
+          <select id="bleDevSelect" style="flex:1;min-width:210px;"></select>
+          <button id="btnScan" onclick="uiScan()">Scan</button>
+          <button id="btnConn" class="jbl" onclick="uiToggleConnect()" style="min-width:110px;">Connect</button>
+          <button id="btnSync" onclick="uiRefresh()">Sync</button>
+        </div>
+      </div>
+
+      <div class="ios-card">
+        <div class="sec-hdr">
+          <span class="sec-title">One-Tap Sound Modes</span>
+          <span id="ch4ModePill" class="pill blue">CH4: BT</span>
+        </div>
+        <div class="mode-grid">
+          <button class="mode-tile" onclick="uiOptimize('bt')">
+            <b style="color:var(--jbl)">Thumpy BT</b>
+            <span>Bluetooth audio &bull; -2/-6 dB</span>
+          </button>
+          <button class="mode-tile" onclick="uiOptimize('aux')">
+            <b style="color:var(--blue)">Thumpy AUX</b>
+            <span>3.5mm cable only &bull; +5 dB</span>
+          </button>
+          <button class="mode-tile" onclick="uiApplyPresetCurve('allrounder')">
+            <b style="color:var(--amber)">Heavy Bass EQ</b>
+            <span>+8.5 dB sub &bull; Keeps input</span>
+          </button>
+          <button class="mode-tile" onclick="uiApplyPresetCurve('flat')">
+            <b>Flat / Studio EQ</b>
+            <span>Neutral 0 dB &bull; Keeps input</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="winCard" class="ios-card">
+        <div class="sec-hdr">
+          <span class="sec-title">PC Audio Path (Live)</span>
+          <span id="pcBadge" class="pill">LIVE</span>
+        </div>
+        <div id="pcDevName" style="font-size:14px;font-weight:700;">Default Device: --</div>
+        <div id="pcVolLine" class="mono" style="color:var(--muted);">Volume: --% | Muted: -- | Mono: --</div>
+        <div class="vu-row">
+          <span class="mono" style="color:var(--muted)">L</span>
+          <div class="vu-track"><div id="vuL" class="vu-fill"></div></div>
+          <span id="vuLText" class="mono" style="text-align:right">-inf</span>
+        </div>
+        <div class="vu-row">
+          <span class="mono" style="color:var(--muted)">R</span>
+          <div class="vu-track"><div id="vuR" class="vu-fill"></div></div>
+          <span id="vuRText" class="mono" style="text-align:right">-inf</span>
+        </div>
+        <div id="apoBox" class="mono" style="color:var(--muted);line-height:1.4;">Active FX: --</div>
+      </div>
+
+      <div class="ios-card">
+        <div class="sec-hdr">
+          <span class="sec-title">Live Channels</span>
+          <span id="eqQuickBadge" class="pill">EQ: --</span>
+        </div>
+        <div id="quickChList" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <details>
+          <summary>Event Log</summary>
+          <div class="row" style="margin:8px 0 4px;">
+            <span class="mono" style="color:var(--muted)">Recent activity</span>
+            <button class="chip" onclick="document.getElementById('logBox').innerHTML='';_lastLogLen=0;">Clear</button>
+          </div>
+          <div id="logBox" class="log-box"></div>
+        </details>
+      </div>
+    </section>
+
+    <section id="tab-mixer" class="hidden"><div class="lazy-skeleton"></div></section>
+    <section id="tab-eq" class="hidden"><div class="lazy-skeleton"></div></section>
+    <section id="tab-pro" class="hidden"><div class="lazy-skeleton"></div></section>
+  </main>
+
+  <nav class="ios-tabbar">
+    <button class="tab-item active" onclick="showTab('home', this)">
+      <svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+      <span>Speaker</span>
+    </button>
+    <button class="tab-item" onclick="showTab('mixer', this)">
+      <svg viewBox="0 0 24 24"><path d="M4 21v-7H2v-2h6v2H6v7H4zm0-11V3h2v7H4zm7 11v-9h2v9h-2zm-2-11V8h2V3h2v5h2v2H9zm7 11v-5h-2v-2h6v2h-2v5h-2zm0-9V3h2v9h-2z"/></svg>
+      <span>Mixer</span>
+    </button>
+    <button class="tab-item" onclick="showTab('eq', this)">
+      <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8v4h2V3h-8v2h4.59L13 11.59l-4-4L1.59 15 3 17z"/></svg>
+      <span>Output EQ</span>
+    </button>
+    <button class="tab-item" onclick="showTab('pro', this)">
+      <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.28 7.28 0 0 0-1.62-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.49 7.49 0 0 0-.05.94c0 .32.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.04.71 1.62.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.58-.23 1.12-.54 1.62-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+      <span>FX &amp; Pro</span>
+    </button>
+  </nav>
+
+<script>
+const MASTER_DB = [-100,-80,-65,-55,-50,-45,-40,-37,-34,-32,-30,-28,-26,-24,-22,-20,-18,-16,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0];
+const CH_DB     = [-81,-80,-65,-55,-47,-39,-31,-25,-20,-17,-14,-11,-9,-7,-5,-4,-3,-2,-1,0,1,3,5,7,9,11,13,15,17,19,21,23,26];
+const FX_DB     = [-100,-80,-65,-55,-50,-45,-40,-37,-34,-32,-30,-28,-26,-24,-22,-20,-18,-16,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0];
+const PRESETS   = ["Custom","Flat","Speech","KTV","DJ","Cafe","Brighter","Darker"];
+const CH_PRESETS= ["Custom","Speech","Female Vocal","Male Vocal","Female Ballad","Male Ballad","Acoustic Gtr","Bass Gtr"];
+const CURVES = {
+  deep:       [[58,6.5,1.5],[95,6.0,1.7],[220,-4.5,2.2],[550,-3.0,2.2],[1500,-1.0,2.0],[3500,-0.5,2.5],[8000,0.5,2.0],[12500,1.5,2.0]],
+  allrounder: [[58,8.5,1.5],[95,8.0,1.7],[220,-3.5,2.2],[550,-2.0,2.2],[1500,0.5,2.0],[3500,0.5,2.5],[8000,2.0,2.0],[12500,3.0,2.0]],
+  pure:       [[52,8.5,1.4],[95,7.0,1.6],[220,-3.5,2.2],[550,-2.0,2.2],[1500,-0.5,2.0],[3500,-1.5,2.5],[8000,2.0,2.0],[12500,3.0,2.0]],
+  flat:       [[125,0,1.41],[250,0,1.41],[500,0,1.41],[1000,0,1.41],[2000,0,1.41],[4000,0,1.41],[8000,0,1.41],[16000,0,1.41]],
+};
+
+let appState = {
+  connected: false, firmware: "", battery_pct: 0, ac_power: null,
+  master_vol: 0, channel_vols: [0,0,0,0], master_mute: false, channel_mutes: [false,false,false,false],
+  eq_enabled: false, eq_preset: 0, eq_bands: CURVES.flat.map((b,i)=>({band:i,freq_hz:b[0],gain_db:b[1],q:b[2]})),
+  ch4_source: 0, ch_bass: [5,5,5,5], ch_treble: [5,5,5,5], ch_eq_enabled: [true,true,true,true],
+  ch_eq_presets: [0,0,0,0], mic_line: [0,0], phantom: [false,false],
+  fx_sends: [[0,0,0],[0,0,0],[0,0,0]], ducking_enabled: false, ducking_threshold: 3, ducking_range: 60,
+  ducking_release: 20, ducking_sensors: [true,true,true], fx_return: 32, system_locked: false,
+};
+
+let _activeTab = "home";
+const _builtTabs = { home: true, mixer: false, eq: false, pro: false };
+let _lastQuickHtml = "", _lastEqSig = "", _lastLogLen = 0, _pollBusy = false;
+
+const _mqLight = window.matchMedia("(prefers-color-scheme: light)");
+function applyTheme(mode) {
+  const saved = mode || localStorage.getItem("jbl_theme") || "system";
+  if (mode) localStorage.setItem("jbl_theme", saved);
+  const root = document.documentElement;
+  if (saved === "system") root.removeAttribute("data-theme");
+  else root.setAttribute("data-theme", saved);
+  const effectiveLight = saved === "light" || (saved === "system" && _mqLight.matches);
+  document.getElementById("metaThemeColor").setAttribute("content", effectiveLight ? "#f2f2f7" : "#000000");
+  if (_builtTabs.pro) {
+    ["sys","light","dark"].forEach(k => document.getElementById("thm_"+k)?.classList.toggle("active", (k==="sys"&&saved==="system") || k===saved));
+  }
+  if (_builtTabs.eq) scheduleEqRedraw(true);
+}
+_mqLight.addEventListener("change", () => applyTheme());
+
+function fmtDb(idx, isMaster) {
+  const v = (isMaster ? MASTER_DB : CH_DB)[Math.max(0, Math.min(32, idx))];
+  return v <= -81 ? "-inf dB" : (v >= 0 ? `+${v} dB` : `${v} dB`);
+}
+function logLocal(src, msg) {
+  const box = document.getElementById("logBox");
+  const el = document.createElement("div");
+  el.textContent = `[${new Date().toTimeString().slice(0,8)}] [${src}] ${msg}`;
+  box.appendChild(el);
+  while (box.children.length > 150) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function faderBlockHtml(ch, title, sub, isMaster) {
+  return `
+    <div class="row">
+      <div><div style="font-size:15px;font-weight:700;">${title}</div><div id="subLbl_${ch}" style="font-size:11px;color:var(--muted);">${sub}</div></div>
+      <div style="display:flex;align-items:center;gap:8px;"><span id="dbLbl_${ch}" class="pill ${isMaster?'':'blue'}">-inf dB</span><button id="muteBtn_${ch}" class="chip" onclick="uiToggleMute(${ch})">Mute</button></div>
+    </div>
+    <div class="fader-ctrl">
+      <button class="step-btn" onclick="nudgeVol(${ch}, -1)">&minus;</button>
+      <input type="range" id="volRange_${ch}" min="0" max="32" value="0" oninput="onSlideVol(${ch}, this.value)" />
+      <button class="step-btn" style="color:var(--jbl)" onclick="nudgeVol(${ch}, 1)">+</button>
+    </div>
+  `;
+}
+
+function buildMixerTab() {
+  const sec = document.getElementById("tab-mixer");
+  sec.innerHTML = `<div class="ios-card"><div class="sec-hdr"><span class="sec-title">Master Output</span><span id="hdrLock" class="pill">UNLOCKED</span></div><div id="masterSlot"></div></div><div id="channelsSlot" style="display:flex;flex-direction:column;gap:12px;"></div>`;
+  document.getElementById("masterSlot").innerHTML = faderBlockHtml(0, "Master Output", "Main DSP Level", true);
+  const chNames = [["CH1","Mic / Line 1"],["CH2","Mic / Line 2"],["CH3","Line / Guitar 3"],["CH4","Bluetooth / 3.5mm AUX"]];
+  const chSlot = document.getElementById("channelsSlot");
+  chNames.forEach(([name, sub], idx) => {
+    const ch = idx + 1, card = document.createElement("div");
+    card.className = "ios-card";
+    let extras = "";
+    if (ch === 4) extras += `<div class="row"><span style="font-size:12px;color:var(--muted);">Input Source</span><div class="seg"><button id="segBt" class="active" onclick="uiSetCh4Source(false)">Bluetooth</button><button id="segAux" onclick="uiSetCh4Source(true)">3.5mm AUX</button></div></div>`;
+    if (ch <= 2) extras += `<div class="row"><span style="font-size:12px;color:var(--muted);">Sensitivity</span><div class="seg"><button id="segMic_${ch}" class="active" onclick="uiSetMicLine(${ch},false)">Mic</button><button id="segLine_${ch}" onclick="uiSetMicLine(${ch},true)">Line</button></div></div><div class="row"><span style="font-size:12px;">+48V Phantom Power</span><input type="checkbox" class="ios-switch" id="phChk_${ch}" onchange="uiSetPhantom(${ch},this.checked)" /></div>`;
+    extras += `<div class="fader-ctrl"><span class="mono" style="width:94px;color:var(--muted)">Bass <b id="bLbl_${ch}">0.0</b></span><input type="range" id="bRng_${ch}" min="-9" max="9" step="1.8" value="0" oninput="uiSetTone(${ch},'bass',this.value)" /></div><div class="fader-ctrl"><span class="mono" style="width:94px;color:var(--muted)">Treb <b id="tLbl_${ch}">0.0</b></span><input type="range" id="tRng_${ch}" min="-9" max="9" step="1.8" value="0" oninput="uiSetTone(${ch},'treble',this.value)" /></div><div class="row"><span style="font-size:12px;">Channel EQ</span><div style="display:flex;align-items:center;gap:8px;"><select id="chPr_${ch}" onchange="uiSetChPreset(${ch},this.selectedIndex)" style="padding:4px 8px;font-size:12px;"></select><input type="checkbox" class="ios-switch" id="chEq_${ch}" onchange="uiSetChEq(${ch},this.checked)" /></div></div>`;
+    if (ch <= 3) extras += `<div class="row-wrap" style="gap:6px;"><span class="mono" style="color:var(--muted)">FX:</span><span class="mono">Rev</span><input type="range" id="fx_${ch}_0" min="0" max="32" value="0" style="min-width:65px" oninput="uiSetFxSend(${ch},'reverb',this.value)"/><span class="mono">Cho</span><input type="range" id="fx_${ch}_1" min="0" max="32" value="0" style="min-width:65px" oninput="uiSetFxSend(${ch},'chorus',this.value)"/><span class="mono">Dly</span><input type="range" id="fx_${ch}_2" min="0" max="32" value="0" style="min-width:65px" oninput="uiSetFxSend(${ch},'delay',this.value)"/></div>`;
+    else extras += `<button class="chip" onclick="uiFlattenCh4()">Flatten CH4 Tone (0 dB)</button>`;
+    card.innerHTML = faderBlockHtml(ch, name, sub, false) + `<details><summary>Tone, EQ &amp; Input Settings &#9662;</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">${extras}</div></details>`;
+    chSlot.appendChild(card);
+    const cp = document.getElementById("chPr_"+ch);
+    CH_PRESETS.forEach(p => { const o = document.createElement("option"); o.textContent = p; cp.appendChild(o); });
+  });
+  _builtTabs.mixer = true;
+}
+
+function buildEqTab() {
+  const sec = document.getElementById("tab-eq");
+  sec.innerHTML = `<div class="ios-card"><div class="row"><div><div style="font-size:16px;font-weight:700;">8-Band Output EQ</div><div style="font-size:12px;color:var(--muted);">Master graphic parametric equalizer</div></div><input type="checkbox" class="ios-switch" id="eqEnChk" onchange="uiSetEqEnabled(this.checked)" /></div><div class="row"><span style="color:var(--muted);font-size:13px;">Speaker Preset</span><select id="eqPresetSel" onchange="uiSetEqPreset(this.selectedIndex)"></select></div><div class="row-wrap"><button class="jbl chip" onclick="uiApplyPresetCurve('deep')">Thumpy Clean</button><button class="chip" style="color:var(--amber)" onclick="uiApplyPresetCurve('allrounder')">All-Rounder Bass</button><button class="chip" onclick="uiApplyPresetCurve('pure')">Pure Heavy Bass</button><button class="chip" onclick="uiApplyPresetCurve('flat')">Flat</button></div><canvas id="eqCanvas" width="840" height="190"></canvas></div><div class="ios-card"><div class="sec-hdr"><span class="sec-title">EQ Bands (20 Hz &ndash; 20 kHz)</span><button class="blue chip" onclick="uiSendAllBands()">Send All</button></div><div id="eqBandsContainer" style="display:flex;flex-direction:column;gap:10px;"></div></div>`;
+  const pr = document.getElementById("eqPresetSel");
+  PRESETS.forEach(p => { const o = document.createElement("option"); o.textContent = p; pr.appendChild(o); });
+  const ec = document.getElementById("eqBandsContainer");
+  for (let i=0; i<8; i++) {
+    const div = document.createElement("div"); div.className = "eq-band-card";
+    div.innerHTML = `<div class="row"><b style="color:var(--jbl);font-size:13px;">Band ${i+1}</b><span id="eqInfo_${i}" class="mono">125 Hz &bull; 0.0 dB &bull; Q 1.41</span></div><div class="fader-ctrl"><span class="mono" style="width:42px;color:var(--muted)">Gain</span><input type="range" id="eqG_${i}" min="-9" max="9" step="0.5" value="0" oninput="onEqEdit(${i});uiSendBand(${i})" /></div><div class="row-wrap"><label class="mono" style="color:var(--muted)">Hz <input type="number" id="eqF_${i}" min="20" max="20000" step="5" value="${CURVES.flat[i][0]}" style="width:82px" onchange="onEqEdit(${i});uiSendBand(${i})" /></label><label class="mono" style="color:var(--muted)">Q <input type="number" id="eqQ_${i}" min="0.1" max="16" step="0.1" value="${CURVES.flat[i][2]}" style="width:70px" onchange="onEqEdit(${i});uiSendBand(${i})" /></label><button class="chip" style="margin-left:auto" onclick="uiSendBand(${i})">Apply</button></div>`;
+    ec.appendChild(div);
+  }
+  _builtTabs.eq = true;
+}
+
+function buildProTab() {
+  const sec = document.getElementById("tab-pro");
+  sec.innerHTML = `
+    <div class="ios-card"><div class="row"><div><div style="font-size:16px;font-weight:700;">Appearance</div><div style="font-size:12px;color:var(--muted);">Matches Windows theme automatically</div></div><div class="seg"><button id="thm_sys" onclick="applyTheme('system')">Auto</button><button id="thm_light" onclick="applyTheme('light')">Light</button><button id="thm_dark" onclick="applyTheme('dark')">Dark</button></div></div></div>
+    <div class="ios-card"><div class="row"><div><div style="font-size:16px;font-weight:700;">Snapshot Backup &amp; Restore</div><div id="snapMeta" style="font-size:12px;color:var(--muted);">Save current mix &amp; EQ</div></div><div class="row-wrap"><button class="chip blue" onclick="uiSaveSnapshot()">Save</button><button class="chip" onclick="uiRestoreSnapshot()">Restore</button></div></div></div>
+    <div class="ios-card"><div class="row"><div><div style="font-size:16px;font-weight:700;">Voiceover Ducking</div><div style="font-size:12px;color:var(--muted);">Keep OFF for full bass playback</div></div><input type="checkbox" class="ios-switch" id="duckChk" onchange="uiSetDucking(this.checked)" /></div><div class="fader-ctrl"><span class="mono" style="width:92px;color:var(--muted)">Thresh <b id="duckThrLbl">3</b></span><input type="range" id="duckThrSlider" min="0" max="10" value="3" onchange="uiDuckParam('threshold',this.value)" /></div><div class="fader-ctrl"><span class="mono" style="width:92px;color:var(--muted)">Depth <b id="duckRngLbl">60</b></span><input type="range" id="duckRngSlider" min="0" max="80" step="5" value="60" onchange="uiDuckParam('range',this.value)" /></div><div class="fader-ctrl"><span class="mono" style="width:92px;color:var(--muted)">Release <b id="duckRelLbl">0</b></span><input type="range" id="duckRelSlider" min="1" max="200" step="5" value="20" onchange="uiDuckParam('release',this.value)" /></div><div class="row-wrap"><span style="font-size:12px;color:var(--muted);">Sensor Channels:</span><button id="snsBtn0" class="chip" onclick="uiToggleDuckSensor(1)">CH1</button><button id="snsBtn1" class="chip" onclick="uiToggleDuckSensor(2)">CH2</button><button id="snsBtn2" class="chip" onclick="uiToggleDuckSensor(3)">CH3</button></div></div>
+    <div class="ios-card"><div class="sec-hdr"><span class="sec-title">Master FX &amp; Sends</span><button class="chip danger" onclick="uiZeroFx()">Zero All FX</button></div><div class="row"><span style="font-size:14px;">FX Return Level</span><span id="fxRetVal" class="mono" style="color:var(--blue);font-weight:700;">0 dB</span></div><div class="fader-ctrl"><input type="range" id="fxRetSlider" min="0" max="32" value="32" oninput="uiSetFxReturn(this.value)" /></div></div>
+    <div class="ios-card"><div class="row"><div><div style="font-size:16px;font-weight:700;">System Lock</div><div style="font-size:12px;color:var(--muted);">Lock speaker front-panel knobs</div></div><input type="checkbox" class="ios-switch" id="sysLockChk" onchange="uiSetSysLock(this.checked)" /></div><button class="jbl" onclick="uiLocate()">Locate Speaker (Flash LEDs)</button></div>
+  `;
+  _builtTabs.pro = true;
+  applyTheme();
+  const snapRaw = localStorage.getItem("jbl_snapshot");
+  if (snapRaw) { try { document.getElementById("snapMeta").textContent = "Saved: " + (JSON.parse(snapRaw).savedAt || "Ready"); } catch {} }
+}
+
+function showTab(name, btn) {
+  _activeTab = name;
+  ["home","mixer","eq","pro"].forEach(t => document.getElementById("tab-"+t).classList.toggle("hidden", t !== name));
+  document.querySelectorAll(".tab-item").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  requestAnimationFrame(() => {
+    if (name === "mixer" && !_builtTabs.mixer) buildMixerTab();
+    if (name === "eq" && !_builtTabs.eq) buildEqTab();
+    if (name === "pro" && !_builtTabs.pro) buildProTab();
+    renderSpeakerState(appState, true);
+    if (name === "eq") scheduleEqRedraw(true);
+  });
+}
+
+function onEqEdit(i) {
+  if (!_builtTabs.eq) return;
+  const f = document.getElementById("eqF_"+i).value, g = Number(document.getElementById("eqG_"+i).value), q = Number(document.getElementById("eqQ_"+i).value);
+  document.getElementById("eqInfo_"+i).textContent = `${f} Hz • ${g>=0?'+':''}${g.toFixed(1)} dB • Q ${q.toFixed(2)}`;
+  scheduleEqRedraw(true);
+}
+
+let _eqRaf = 0;
+function scheduleEqRedraw(force) {
+  if (!_builtTabs.eq || _activeTab !== "eq") return;
+  if (_eqRaf && !force) return;
+  cancelAnimationFrame(_eqRaf);
+  _eqRaf = requestAnimationFrame(() => { _eqRaf = 0; drawEqCurve(); });
+}
+
+function drawEqCurve() {
+  const cv = document.getElementById("eqCanvas"); if (!cv) return;
+  const ctx = cv.getContext("2d"), w = cv.width, h = cv.height;
+  ctx.clearRect(0, 0, w, h);
+  const style = getComputedStyle(document.documentElement);
+  const gridLine = style.getPropertyValue("--grid-line").trim() || "rgba(255,255,255,0.09)";
+  const gridZero = style.getPropertyValue("--grid-zero").trim() || "rgba(255,255,255,0.25)";
+  const muted = style.getPropertyValue("--muted").trim() || "#98989f";
+  const px = 30, py = 16, pw = w - 2*px, ph = h - 2*py;
+  ctx.font = "11px Consolas, monospace";
+  [-6, 0, 6].forEach(db => {
+    const y = py + (12 - db) / 24 * ph;
+    ctx.strokeStyle = db === 0 ? gridZero : gridLine;
+    ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(w - px, y); ctx.stroke();
+    ctx.fillStyle = muted; ctx.fillText((db>=0?"+":"")+db, 3, y+4);
+  });
+  const lmin = Math.log10(20), lmax = Math.log10(20000);
+  const bands = Array.from({length:8}, (_,i)=>({ f:+document.getElementById("eqF_"+i)?.value||appState.eq_bands[i].freq_hz, g:+document.getElementById("eqG_"+i)?.value||appState.eq_bands[i].gain_db, q:+document.getElementById("eqQ_"+i)?.value||appState.eq_bands[i].q }));
+  const peakDb = (freq, f0, g, q) => {
+    if (Math.abs(g) < 1e-4 || q <= 0 || f0 <= 0) return 0;
+    const A = Math.pow(10, g/40), w0 = 2*Math.PI*f0/48000, alpha = Math.sin(w0)/(2*q);
+    const b0 = 1+alpha*A, b1 = -2*Math.cos(w0), b2 = 1-alpha*A, a0 = 1+alpha/A, a1 = -2*Math.cos(w0), a2 = 1-alpha/A;
+    const ww = 2*Math.PI*freq/48000, cw = Math.cos(ww), c2w = Math.cos(2*ww), sw = Math.sin(ww), s2w = Math.sin(2*ww);
+    const num = (b0+b1*cw+b2*c2w)**2 + (-b1*sw-b2*s2w)**2, den = (a0+a1*cw+a2*c2w)**2 + (-a1*sw-a2*s2w)**2;
+    return den > 1e-18 && num > 1e-18 ? 10*Math.log10(num/den) : 0;
+  };
+  const grad = ctx.createLinearGradient(0, py, 0, h);
+  grad.addColorStop(0, "rgba(255,59,0,0.34)"); grad.addColorStop(1, "rgba(255,59,0,0)");
+  ctx.beginPath();
+  const midY = py + ph*0.5; ctx.moveTo(px, midY);
+  const pts = [];
+  for (let s=0; s<=120; s++) {
+    const t = s/120, f = Math.pow(10, lmin + t*(lmax-lmin));
+    const tot = Math.max(-12, Math.min(12, bands.reduce((acc,b)=>acc + peakDb(f, b.f, b.g, b.q), 0)));
+    const x = px + t*pw, y = py + (12-tot)/24*ph; pts.push([x,y]); ctx.lineTo(x,y);
+  }
+  ctx.lineTo(px+pw, midY); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath(); pts.forEach(([x,y],i)=> i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y));
+  ctx.strokeStyle = "#ff3b00"; ctx.lineWidth = 2.5; ctx.stroke();
+}
+
+function renderSpeakerState(st, forceTabSync = false) {
+  Object.assign(appState, st);
+  const bleBadge = document.getElementById("hdrBle");
+  bleBadge.textContent = st.connected ? "CONNECTED" : "OFFLINE";
+  bleBadge.className = "pill " + (st.connected ? "ok" : "bad");
+  document.getElementById("btnConn").textContent = st.connected ? "Disconnect" : "Connect";
+  document.getElementById("btnConn").className = st.connected ? "danger" : "jbl";
+  const pwr = st.ac_power === true ? "AC" : (st.ac_power === false ? "BAT" : "");
+  document.getElementById("hdrBat").textContent = `${st.battery_pct ?? "--"}%${pwr ? ' ' + pwr : ''}`;
+
+  if (_activeTab === "home" || forceTabSync) {
+    document.getElementById("spkTitle").textContent = st.connected ? "JBL EON ONE Compact" : "Speaker Offline";
+    document.getElementById("spkSub").textContent = st.connected ? `Firmware ${st.firmware || "--"} • ${st.system_locked ? "Knobs Locked" : "Unlocked"}` : "Click Connect to manage over Bluetooth";
+    document.getElementById("ch4ModePill").textContent = st.ch4_source ? "CH4: 3.5mm AUX" : "CH4: Bluetooth";
+    document.getElementById("eqQuickBadge").textContent = `EQ: ${st.eq_enabled ? "ON" : "OFF"} (${PRESETS[st.eq_preset] || "Custom"})`;
+    const hb = document.getElementById("headroomBadge"), ht = document.getElementById("headroomText"), arc = document.getElementById("ringArc");
+    document.getElementById("ringDb").textContent = st.connected ? fmtDb(st.master_vol||0, true) : "-- dB";
+    arc.setAttribute("stroke-dashoffset", String(264 * (1 - (st.connected ? Math.max(0.05, (st.master_vol||0)/32.0) : 0))));
+    const maxBoost = st.eq_enabled && st.eq_bands ? Math.max(...st.eq_bands.map(b=>b.gain_db), 0) : 0;
+    const ch4Db = CH_DB[Math.min(32, (st.channel_vols||[0,0,0,0])[3]||0)], mDb = MASTER_DB[Math.min(32, st.master_vol||0)];
+    let ringColor = "#98989f";
+    if (!st.connected) { hb.textContent = "STANDBY"; hb.className = "pill"; }
+    else if (st.master_mute || mDb <= -80) { hb.textContent = "MUTED"; hb.className = "pill"; ht.textContent = "Master output is muted."; }
+    else if (!st.ch4_source) {
+      const net = ch4Db + mDb + maxBoost;
+      if (net > 0.5) { ringColor = "#ff453a"; hb.textContent = "RED LIMITER RISK"; hb.className = "pill bad"; ht.textContent = `BT Sum ${net.toFixed(1)} dB (CH4 ${ch4Db} + Master ${mDb} + EQ +${maxBoost.toFixed(1)}). Lower CH4 or Master.`; }
+      else if (net > -2.5) { ringColor = "#ff9f0a"; hb.textContent = "AMBER / TIGHT"; hb.className = "pill warn"; ht.textContent = `BT Sum ${net.toFixed(1)} dB. Clean for most tracks; heavy sub drops near threshold.`; }
+      else { ringColor = "#30d158"; hb.textContent = "GREEN HEADROOM"; hb.className = "pill ok"; ht.textContent = `Clean Headroom (${net.toFixed(1)} dB net). Bass drops stay crisp and green.`; }
+    } else {
+      ringColor = ch4Db < 0 ? "#ff9f0a" : "#30d158";
+      hb.textContent = ch4Db < 0 ? "AUX LOW GAIN" : "AUX GAIN OK"; hb.className = "pill " + (ch4Db < 0 ? "warn" : "ok");
+      ht.textContent = `AUX Mode: CH4 ${ch4Db} dB, Master ${mDb} dB, Max EQ +${maxBoost.toFixed(1)} dB.`;
+    }
+    arc.setAttribute("stroke", ringColor);
+    const vols = st.channel_vols || [0,0,0,0], mutes = st.channel_mutes || [false,false,false,false];
+    const quickHtml = [1,2,3,4].map(ch => {
+      const i = ch-1, v = vols[i], m = mutes[i], tag = ch===4 ? (st.ch4_source?"AUX":"BT") : (ch<=2 ? (st.mic_line&&st.mic_line[i]?"Line":"Mic") : "Inst");
+      return `<div class="row"><span style="font-size:13px;font-weight:600;">CH${ch} <span style="color:var(--muted);font-weight:400;">${tag}</span></span><span class="mono" style="color:${m?'var(--red)':'var(--fg)'}">${m?'MUTED':fmtDb(v,false)}</span></div>`;
+    }).join("");
+    if (quickHtml !== _lastQuickHtml) { _lastQuickHtml = quickHtml; document.getElementById("quickChList").innerHTML = quickHtml; }
+  }
+
+  if (_builtTabs.mixer && (_activeTab === "mixer" || forceTabSync)) {
+    document.getElementById("hdrLock").textContent = st.system_locked ? "LOCKED" : "UNLOCKED";
+    const vols = [...(st.channel_vols||[0,0,0,0]), st.master_vol||0], mutes = [...(st.channel_mutes||[false,false,false,false]), !!st.master_mute];
+    [1,2,3,4,0].forEach((ch, idx) => {
+      const v = vols[idx], m = mutes[idx];
+      document.getElementById("volRange_"+ch).value = v;
+      document.getElementById("dbLbl_"+ch).textContent = fmtDb(v, ch===0);
+      const mb = document.getElementById("muteBtn_"+ch); mb.textContent = m ? "MUTED" : "Mute"; mb.className = "chip " + (m ? "danger" : "");
+      if (ch > 0) {
+        const i = ch - 1, bdb = (((st.ch_bass||[5,5,5,5])[i]-5)*1.8).toFixed(1), tdb = (((st.ch_treble||[5,5,5,5])[i]-5)*1.8).toFixed(1);
+        document.getElementById("bRng_"+ch).value = bdb; document.getElementById("bLbl_"+ch).textContent = bdb;
+        document.getElementById("tRng_"+ch).value = tdb; document.getElementById("tLbl_"+ch).textContent = tdb;
+        document.getElementById("chEq_"+ch).checked = !!(st.ch_eq_enabled||[true,true,true,true])[i];
+        document.getElementById("chPr_"+ch).selectedIndex = (st.ch_eq_presets||[0,0,0,0])[i] || 0;
+        if (ch <= 2) {
+          document.getElementById("phChk_"+ch).checked = !!(st.phantom||[false,false])[i];
+          const isLine = !!(st.mic_line||[0,0])[i];
+          document.getElementById("segMic_"+ch).classList.toggle("active", !isLine);
+          document.getElementById("segLine_"+ch).classList.toggle("active", isLine);
+          document.getElementById("subLbl_"+ch).textContent = isLine ? "Line Mode" : "Mic Mode";
+        }
+        if (ch <= 3 && st.fx_sends && st.fx_sends[i]) for (let fx=0; fx<3; fx++) document.getElementById(`fx_${ch}_${fx}`).value = st.fx_sends[i][fx];
+        if (ch === 4) {
+          document.getElementById("segBt").classList.toggle("active", !st.ch4_source);
+          document.getElementById("segAux").classList.toggle("active", !!st.ch4_source);
+          document.getElementById("subLbl_4").textContent = st.ch4_source ? "3.5mm AUX Active" : "Bluetooth Audio Active";
+        }
+      }
+    });
+  }
+
+  if (_builtTabs.eq && (_activeTab === "eq" || forceTabSync)) {
+    document.getElementById("eqEnChk").checked = !!st.eq_enabled;
+    if (st.eq_preset >= 0 && st.eq_preset < PRESETS.length) document.getElementById("eqPresetSel").selectedIndex = st.eq_preset;
+    if (st.eq_bands && st.eq_bands.length >= 8) {
+      const sig = JSON.stringify(st.eq_bands);
+      if (sig !== _lastEqSig || forceTabSync) {
+        _lastEqSig = sig;
+        st.eq_bands.slice(0,8).forEach((b,i) => {
+          document.getElementById("eqF_"+i).value = b.freq_hz; document.getElementById("eqG_"+i).value = b.gain_db; document.getElementById("eqQ_"+i).value = b.q;
+          document.getElementById("eqInfo_"+i).textContent = `${b.freq_hz} Hz • ${b.gain_db>=0?'+':''}${Number(b.gain_db).toFixed(1)} dB • Q ${Number(b.q).toFixed(2)}`;
+        });
+        scheduleEqRedraw(true);
+      }
+    }
+  }
+
+  if (_builtTabs.pro && (_activeTab === "pro" || forceTabSync)) {
+    document.getElementById("duckChk").checked = !!st.ducking_enabled;
+    document.getElementById("duckThrSlider").value = st.ducking_threshold ?? 3; document.getElementById("duckThrLbl").textContent = st.ducking_threshold ?? 3;
+    document.getElementById("duckRngSlider").value = st.ducking_range ?? 60; document.getElementById("duckRngLbl").textContent = st.ducking_range ?? 60;
+    document.getElementById("duckRelSlider").value = st.ducking_release ?? 20; document.getElementById("duckRelLbl").textContent = (st.ducking_release ?? 20) * 10 + "ms";
+    (st.ducking_sensors||[true,true,true]).forEach((on,i)=> document.getElementById("snsBtn"+i).className = "chip " + (on ? "jbl" : ""));
+    document.getElementById("fxRetSlider").value = st.fx_return ?? 32; document.getElementById("fxRetVal").textContent = `${FX_DB[Math.min(32, st.fx_return ?? 32)]} dB`;
+    document.getElementById("sysLockChk").checked = !!st.system_locked;
+  }
+}
+
+function renderWinAudio(w) {
+  if (!w || _activeTab !== "home") return;
+  document.getElementById("pcDevName").textContent = `Default Device: ${w.default_name || "--"}`;
+  document.getElementById("pcVolLine").textContent = `Win Volume: ${w.volume_pct ?? "--"}% | Muted: ${w.muted ? "YES" : "No"} | Mono: ${w.mono_audio ? "ON" : "Off"}`;
+  const badge = document.getElementById("pcBadge");
+  if (w.nahimic_attached) { badge.textContent = "NAHIMIC APO"; badge.className = "pill bad"; }
+  else if (w.active_fx && w.active_fx.length) { badge.textContent = "ANALOG + FX"; badge.className = "pill warn"; }
+  else if ((w.default_name||"").toUpperCase().includes("JBL")) { badge.textContent = "BT CLEAN"; badge.className = "pill ok"; }
+  else { badge.textContent = "WINDOWS LIVE"; badge.className = "pill blue"; }
+  const setVu = (b, t, p) => {
+    const db = p <= 1e-6 ? -60 : Math.max(-60, Math.min(0, 20*Math.log10(p)));
+    const el = document.getElementById(b); el.style.width = (((db+60)/60)*100).toFixed(1) + "%";
+    el.style.background = db > -3 ? "var(--red)" : (db > -12 ? "var(--amber)" : "var(--green)");
+    document.getElementById(t).textContent = p <= 1e-6 ? "-inf" : db.toFixed(1) + "dB";
+  };
+  setVu("vuL", "vuLText", w.peak_left || 0); setVu("vuR", "vuRText", w.peak_right || 0);
+  document.getElementById("apoBox").textContent = `Active FX: ${(w.active_fx && w.active_fx.length) ? w.active_fx.join(", ") : "None (bit-clean)"}${w.realtek_summary ? "\nRealtek: " + w.realtek_summary : ""}`;
+}
+
+async function apiPost(action, params = {}) {
+  const res = await fetch("/api/command", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action, ...params}) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Command failed");
+  if (data.speaker) renderSpeakerState(data.speaker);
+  return data;
+}
+
+const _inflight = {}, _pending = {};
+function coalesceOp(key, fn) {
+  _pending[key] = fn;
+  if (_inflight[key]) return;
+  _inflight[key] = true;
+  (async () => {
+    while (_pending[key]) {
+      const next = _pending[key]; delete _pending[key];
+      try { await next(); } catch (e) { logLocal("ERR", e.message || String(e)); }
+    }
+    delete _inflight[key];
+  })();
+}
+
+async function uiScan() {
+  const btn = document.getElementById("btnScan"); btn.disabled = true; btn.textContent = "Scanning...";
+  try {
+    const data = await apiPost("scan");
+    const sel = document.getElementById("bleDevSelect"); sel.innerHTML = "";
+    (data.devices || []).forEach(d => { const o = document.createElement("option"); o.value = d.address; o.textContent = `${d.name} [${d.address}] (${d.rssi} dBm)`; sel.appendChild(o); });
+  } catch (e) { logLocal("ERR", e.message); } finally { btn.disabled = false; btn.textContent = "Scan"; }
+}
+async function uiToggleConnect() {
+  const btn = document.getElementById("btnConn"); btn.disabled = true;
+  try {
+    if (appState.connected) await apiPost("disconnect");
+    else { btn.textContent = "Connecting..."; await apiPost("connect", {address: document.getElementById("bleDevSelect").value}); }
+  } catch (e) { logLocal("ERR", e.message); } finally { btn.disabled = false; renderSpeakerState(appState, true); }
+}
+async function uiRefresh() {
+  const btn = document.getElementById("btnSync"); btn.disabled = true; btn.textContent = "Syncing...";
+  try { await apiPost("refresh"); } catch (e) { logLocal("ERR", e.message); } finally { btn.disabled = false; btn.textContent = "Sync"; }
+}
+async function uiLocate() { try { await apiPost("locate"); } catch (e) { logLocal("ERR", e.message); } }
+
+function onSlideVol(ch, val) {
+  val = Number(val); document.getElementById("dbLbl_"+ch).textContent = fmtDb(val, ch===0);
+  coalesceOp("vol_"+ch, () => apiPost("set_vol", {ch, val}));
+}
+function nudgeVol(ch, delta) {
+  const el = document.getElementById("volRange_"+ch), nxt = Math.max(0, Math.min(32, Number(el.value) + delta));
+  el.value = nxt; onSlideVol(ch, nxt);
+}
+async function uiToggleMute(ch) { const cur = ch===0 ? appState.master_mute : appState.channel_mutes[ch-1]; try { await apiPost("set_mute", {ch, muted:!cur}); } catch (e) { logLocal("ERR", e.message); } }
+async function uiSetCh4Source(aux) { try { await apiPost("ch4_source", {aux}); } catch (e) { logLocal("ERR", e.message); } }
+async function uiSetMicLine(ch, line) { try { await apiPost("mic_line", {ch, line}); } catch (e) { logLocal("ERR", e.message); } }
+async function uiSetPhantom(ch, enabled) { try { await apiPost("phantom", {ch, enabled}); } catch (e) { logLocal("ERR", e.message); } }
+function uiSetTone(ch, which, dbVal) {
+  document.getElementById((which==="bass"?"bLbl_":"tLbl_")+ch).textContent = Number(dbVal).toFixed(1);
+  coalesceOp(`tone_${ch}_${which}`, () => apiPost("set_tone", {ch, which, db:Number(dbVal)}));
+}
+function uiFlattenCh4() { uiSetTone(4,"bass",0); uiSetTone(4,"treble",0); }
+async function uiSetChEq(ch, enabled) { try { await apiPost("ch_eq", {ch, enabled}); } catch (e) { logLocal("ERR", e.message); } }
+async function uiSetChPreset(ch, idx) { try { await apiPost("ch_preset", {ch, idx}); } catch (e) { logLocal("ERR", e.message); } }
+function uiSetFxSend(ch, effect, level) { coalesceOp(`fx_${ch}_${effect}`, () => apiPost("fx_send", {ch, effect, level:Number(level)})); }
+async function uiZeroFx() { try { await apiPost("zero_fx"); } catch (e) { logLocal("ERR", e.message); } }
+async function uiSetEqEnabled(enabled) { try { await apiPost("eq_enable", {enabled}); } catch (e) { logLocal("ERR", e.message); } }
+async function uiSetEqPreset(idx) { try { await apiPost("eq_preset", {idx}); } catch (e) { logLocal("ERR", e.message); } }
+function uiSendBand(i) {
+  const f = Number(document.getElementById("eqF_"+i).value), g = Number(document.getElementById("eqG_"+i).value), q = Number(document.getElementById("eqQ_"+i).value);
+  coalesceOp("eq_"+i, () => apiPost("eq_band", {band:i, freq_hz:f, gain_db:g, q}));
+}
+async function uiSendAllBands() {
+  const bands = appState.eq_bands.map((b,i) => [Number(document.getElementById("eqF_"+i)?.value ?? b.freq_hz), Number(document.getElementById("eqG_"+i)?.value ?? b.gain_db), Number(document.getElementById("eqQ_"+i)?.value ?? b.q)]);
+  const eqEn = document.getElementById("eqEnChk") ? document.getElementById("eqEnChk").checked : appState.eq_enabled;
+  return apiPost("eq_curve", {bands, enabled: eqEn});
+}
+async function uiApplyPresetCurve(key) {
+  try {
+    const curve = CURVES[key] || CURVES.deep;
+    appState.eq_bands = curve.map((b,i)=>({band:i, freq_hz:b[0], gain_db:b[1], q:b[2]}));
+    appState.eq_enabled = true;
+    if (_builtTabs.eq) {
+      curve.forEach((b,i)=>{ document.getElementById("eqF_"+i).value=b[0]; document.getElementById("eqG_"+i).value=b[1]; document.getElementById("eqQ_"+i).value=b[2]; onEqEdit(i); });
+      document.getElementById("eqEnChk").checked = true;
+    }
+    await uiSendAllBands();
+  } catch (e) { logLocal("ERR", e.message); }
+}
+async function uiOptimize(mode) { try { await apiPost("optimize", {mode}); } catch (e) { logLocal("ERR", e.message); } }
+async function uiSetDucking(enabled) { try { await apiPost("ducking", {enabled}); } catch (e) { logLocal("ERR", e.message); } }
+function uiDuckParam(param, val) { coalesceOp("duck_"+param, () => apiPost("ducking", {[param]:Number(val)})); }
+async function uiToggleDuckSensor(ch) { const cur = !!(appState.ducking_sensors||[true,true,true])[ch-1]; try { await apiPost("ducking_sensor", {ch, enabled:!cur}); } catch (e) { logLocal("ERR", e.message); } }
+function uiSetFxReturn(val) { if (_builtTabs.pro) document.getElementById("fxRetVal").textContent = `${FX_DB[Math.min(32, Number(val))]} dB`; coalesceOp("fx_ret", () => apiPost("fx_return", {val:Number(val)})); }
+async function uiSetSysLock(locked) { try { await apiPost("sys_lock", {locked}); } catch (e) { logLocal("ERR", e.message); } }
+
+function uiSaveSnapshot() {
+  const snap = { ...appState, savedAt: new Date().toLocaleTimeString() };
+  localStorage.setItem("jbl_snapshot", JSON.stringify(snap));
+  if (_builtTabs.pro) document.getElementById("snapMeta").textContent = "Saved: " + snap.savedAt;
+  logLocal("SNAP", "Saved speaker snapshot.");
+}
+async function uiRestoreSnapshot() {
+  const raw = localStorage.getItem("jbl_snapshot");
+  if (!raw) return logLocal("ERR", "No saved snapshot found.");
+  try {
+    const s = JSON.parse(raw);
+    await apiPost("ch4_source", {aux: !!s.ch4_source});
+    await apiPost("ducking", {enabled: !!s.ducking_enabled});
+    await apiPost("set_vol", {ch:0, val: s.master_vol ?? 26});
+    for (let ch=1; ch<=4; ch++) await apiPost("set_vol", {ch, val: (s.channel_vols||[0,0,0,17])[ch-1]});
+    await apiPost("eq_curve", {bands: (s.eq_bands||[]).map(b=>[b.freq_hz,b.gain_db,b.q]), enabled: !!s.eq_enabled});
+    logLocal("SNAP", "Restored snapshot from " + (s.savedAt || "backup"));
+  } catch (e) { logLocal("ERR", e.message); }
+}
+
+async function pollState() {
+  if (document.hidden || _pollBusy) return;
+  _pollBusy = true;
+  try {
+    const res = await fetch("/api/state");
+    if (res.ok) {
+      const data = await res.json();
+      if (data.win_audio) renderWinAudio(data.win_audio);
+      if (data.speaker) renderSpeakerState(data.speaker);
+      if (data.saved_devices && !document.getElementById("bleDevSelect").options.length) {
+        const sel = document.getElementById("bleDevSelect");
+        data.saved_devices.forEach(d => { const o = document.createElement("option"); o.value = d.address; o.textContent = `${d.name} [${d.address}]`; sel.appendChild(o); });
+      }
+      if (Array.isArray(data.logs) && data.logs.length !== _lastLogLen) {
+        _lastLogLen = data.logs.length;
+        const box = document.getElementById("logBox");
+        box.textContent = data.logs.join("\n");
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+  } catch {} finally { _pollBusy = false; }
+}
+
+applyTheme();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
+setInterval(pollState, 220);
+pollState();
+</script>
+</body>
+</html>
