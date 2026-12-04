@@ -367,6 +367,8 @@ final class EonBleManager: NSObject, ObservableObject, CBCentralManagerDelegate,
 
     func optimize(auxMode: Bool) {
         tapHaptic(heavy: true)
+        setMasterMute(false)
+        setChannelMute(4, muted: false)
         setDucking(enabled: false)
         setCh4Source(aux: auxMode)
         setChannelTone(ch1to4: 4, isTreble: false, dbValue: 0.0)
