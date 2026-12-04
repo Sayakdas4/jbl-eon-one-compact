@@ -3,14 +3,22 @@ name: Build Unsigned iOS IPA
 on:
   workflow_dispatch:
   push:
+    branches: ["main"]
     paths:
       - "ios_app/**"
+      - ".github/workflows/build_ios_ipa.yml"
+
+permissions:
+  contents: read
 
 jobs:
   build-ipa:
     runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          rm -rf ./* ./.[!.]* 2>/dev/null || true
+          git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - name: Install XcodeGen
         run: brew install xcodegen
