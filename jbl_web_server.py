@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import socket
+import sys
 import threading
 from typing import Any, Optional
 
@@ -27,7 +28,7 @@ from jbl_eon_compact import (
 )
 from win_audio_monitor import WindowsAudioMonitor, WindowsAudioSnapshot
 
-WEB_DIR = Path(__file__).resolve().parent / "web_ui"
+WEB_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "web_ui"
 
 
 def _local_lan_ip() -> str:
@@ -347,6 +348,15 @@ def make_handler(runtime: BridgeRuntime):
                 self.send_header("Content-Length", str(len(html)))
                 self.end_headers()
                 self.wfile.write(html)
+                return
+            if self.path in ("/jbl_logo.png", "/eon_logo.png"):
+                img = (WEB_DIR / self.path.lstrip("/")).read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Content-Length", str(len(img)))
+                self.end_headers()
+                self.wfile.write(img)
                 return
             if self.path == "/api/state":
                 self._send_json(HTTPStatus.OK, runtime.snapshot_payload())
