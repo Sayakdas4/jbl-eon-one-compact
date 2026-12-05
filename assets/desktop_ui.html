@@ -116,12 +116,37 @@
       font: inherit; color: var(--fg); background: var(--card2);
       border: 0.5px solid var(--sep); border-radius: 10px; padding: 8px 12px;
     }
-    button { font-weight: 600; font-size: 13px; cursor: pointer; transition: transform 0.08s, opacity 0.15s; }
-    button:active { transform: scale(0.97); opacity: 0.85; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button {
+      font-weight: 600; font-size: 13px; cursor: pointer;
+      transition: transform 0.14s cubic-bezier(.2,.8,.2,1), background-color 0.16s, border-color 0.16s, box-shadow 0.16s, opacity 0.15s, filter 0.15s;
+    }
+    button:not(:disabled):hover {
+      filter: brightness(1.08);
+      border-color: rgba(255,255,255,0.28);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.16);
+      transform: translateY(-1px);
+    }
+    :root[data-theme="light"] button:not(:disabled):hover {
+      filter: brightness(0.97);
+      border-color: rgba(0,0,0,0.24);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+    }
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) button:not(:disabled):hover {
+        filter: brightness(0.97);
+        border-color: rgba(0,0,0,0.24);
+        box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+      }
+    }
+    button:focus-visible { outline: 2px solid var(--jbl); outline-offset: 2px; }
+    button:active { transform: scale(0.97) !important; opacity: 0.85; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
     button.jbl { background: var(--jbl); color: #fff; border-color: var(--jbl); }
+    button.jbl:not(:disabled):hover { box-shadow: 0 4px 14px rgba(255,59,0,0.34); border-color: #ff6233; }
     button.blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+    button.blue:not(:disabled):hover { box-shadow: 0 4px 14px rgba(10,132,255,0.34); border-color: #409cff; }
     button.danger { background: var(--red); color: #fff; border-color: var(--red); }
+    button.danger:not(:disabled):hover { box-shadow: 0 4px 14px rgba(255,69,58,0.34); }
     button.chip { padding: 6px 11px; border-radius: 999px; font-size: 12px; }
 
     .hero-grid { display: flex; align-items: center; gap: 16px; }
@@ -133,14 +158,51 @@
 
     .mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .mode-tile {
+      --tile-accent: var(--jbl);
       background: var(--card2); border-radius: 14px; padding: 12px; text-align: left;
-      border: 0.5px solid var(--sep); display: flex; flex-direction: column; gap: 4px;
+      border: 1.5px solid var(--sep); display: flex; flex-direction: column; gap: 4px;
+      position: relative; overflow: hidden;
     }
-    .mode-tile b { font-size: 14px; }
+    .mode-tile[data-accent="jbl"] { --tile-accent: var(--jbl); }
+    .mode-tile[data-accent="blue"] { --tile-accent: var(--blue); }
+    .mode-tile[data-accent="amber"] { --tile-accent: var(--amber); }
+    .mode-tile[data-accent="neutral"] { --tile-accent: var(--fg); }
+    .mode-tile:not(:disabled):hover {
+      transform: translateY(-2px);
+      border-color: var(--tile-accent);
+      background: color-mix(in srgb, var(--tile-accent) 12%, var(--card2));
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--tile-accent) 22%, transparent);
+    }
+    .mode-tile.is-active {
+      border-color: var(--tile-accent);
+      background: color-mix(in srgb, var(--tile-accent) 18%, var(--card2));
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--tile-accent) 45%, transparent), 0 6px 16px color-mix(in srgb, var(--tile-accent) 20%, transparent);
+    }
+    .mode-tile.is-busy { opacity: 0.85; cursor: progress; }
+    .mode-tile b { font-size: 14px; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+    .mode-tile b::after {
+      content: "SELECT"; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+      padding: 2px 7px; border-radius: 999px; border: 0.5px solid var(--sep);
+      color: var(--muted); opacity: 0; transition: opacity 0.15s, background-color 0.15s, color 0.15s;
+    }
+    .mode-tile:hover b::after { opacity: 0.85; }
+    .mode-tile.is-active b::after {
+      content: "ACTIVE"; opacity: 1; background: var(--tile-accent); color: #fff; border-color: transparent;
+    }
+    .mode-tile[data-accent="neutral"].is-active b::after { color: var(--bg); }
+    .mode-tile.is-busy b::after { content: "WAIT..."; opacity: 1; }
     .mode-tile span { font-size: 11px; color: var(--muted); }
+    .mode-status {
+      font-size: 12px; border-radius: 10px; padding: 8px 10px; border: 0.5px solid var(--sep);
+      background: var(--card2); color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .mode-status.ok { color: var(--green); border-color: rgba(48,209,88,0.35); background: rgba(48,209,88,0.12); }
+    .mode-status.warn { color: var(--amber); border-color: rgba(255,159,10,0.35); background: rgba(255,159,10,0.12); }
+    .mode-status.bad { color: var(--red); border-color: rgba(255,69,58,0.35); background: rgba(255,69,58,0.12); }
 
     .seg { display: inline-flex; background: var(--seg-bg); padding: 3px; border-radius: 10px; border: 0.5px solid var(--sep); }
     .seg button { background: transparent; border: none; border-radius: 8px; padding: 6px 12px; font-size: 12px; color: var(--muted); }
+    .seg button:not(.active):not(:disabled):hover { color: var(--fg); background: rgba(128,128,128,0.14); transform: none; box-shadow: none; }
     .seg button.active { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
 
     .fader-ctrl { display: flex; align-items: center; gap: 10px; }
@@ -188,9 +250,10 @@
       padding: 6px 4px;
     }
     .tab-item {
-      background: transparent; border: none; color: var(--muted); padding: 4px 2px;
+      background: transparent; border: none; color: var(--muted); padding: 4px 2px; border-radius: 10px;
       display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 600;
     }
+    .tab-item:not(.active):not(:disabled):hover { color: var(--fg); background: rgba(128,128,128,0.1); transform: none; box-shadow: none; }
     .tab-item svg { width: 22px; height: 22px; fill: currentColor; }
     .tab-item.active { color: var(--jbl); }
 
@@ -255,24 +318,25 @@
       <div class="ios-card">
         <div class="sec-hdr">
           <span class="sec-title">One-Tap Sound Modes</span>
-          <span id="ch4ModePill" class="pill blue">CH4: BT</span>
+          <span id="ch4ModePill" class="pill blue">CH4: BT Ready</span>
         </div>
+        <div id="modeStatus" class="mode-status hidden"></div>
         <div class="mode-grid">
-          <button class="mode-tile" onclick="uiOptimize('bt')">
-            <b style="color:var(--jbl)">Thumpy BT</b>
-            <span>Bluetooth audio &bull; -2/-6 dB</span>
+          <button id="modeBtn_bt" data-accent="jbl" class="mode-tile" aria-pressed="false" onclick="uiOptimize('bt')">
+            <b style="color:var(--jbl)">BT Music (Default)</b>
+            <span>+8.5 dB Heavy Bass &bull; -2/-6 dB</span>
           </button>
-          <button class="mode-tile" onclick="uiOptimize('aux')">
-            <b style="color:var(--blue)">Thumpy AUX</b>
-            <span>3.5mm cable only &bull; +5 dB</span>
+          <button id="modeBtn_aux" data-accent="blue" class="mode-tile" aria-pressed="false" onclick="uiOptimize('aux')">
+            <b style="color:var(--blue)">PS5 (3.5mm AUX)</b>
+            <span>PS5 wired boost &bull; +5/-6 dB</span>
           </button>
-          <button class="mode-tile" onclick="uiApplyPresetCurve('allrounder')">
-            <b style="color:var(--amber)">Heavy Bass EQ</b>
-            <span>+8.5 dB sub &bull; Keeps input</span>
+          <button id="modeBtn_clean" data-accent="amber" class="mode-tile" aria-pressed="false" onclick="uiApplyPresetCurve('deep')">
+            <b style="color:var(--amber)">Clean Headroom EQ</b>
+            <span>+6.5 dB sub &bull; Keeps gain</span>
           </button>
-          <button class="mode-tile" onclick="uiApplyPresetCurve('flat')">
+          <button id="modeBtn_flat" data-accent="neutral" class="mode-tile" aria-pressed="false" onclick="uiApplyPresetCurve('flat')">
             <b>Flat / Studio EQ</b>
-            <span>Neutral 0 dB &bull; Keeps input</span>
+            <span>Neutral 0 dB &bull; Keeps gain</span>
           </button>
         </div>
       </div>
@@ -346,6 +410,7 @@ const PRESETS   = ["Custom","Flat","Speech","KTV","DJ","Cafe","Brighter","Darker
 const CH_PRESETS= ["Custom","Speech","Female Vocal","Male Vocal","Female Ballad","Male Ballad","Acoustic Gtr","Bass Gtr"];
 const CURVES = {
   deep:       [[58,6.5,1.5],[95,6.0,1.7],[220,-4.5,2.2],[550,-3.0,2.2],[1500,-1.0,2.0],[3500,-0.5,2.5],[8000,0.5,2.0],[12500,1.5,2.0]],
+  ps5:        [[58,6.5,1.5],[95,6.0,1.7],[220,-3.0,2.2],[550,-1.0,2.2],[1500,0.5,2.0],[3500,1.0,2.5],[8000,1.5,2.0],[12500,2.0,2.0]],
   allrounder: [[58,8.5,1.5],[95,8.0,1.7],[220,-3.5,2.2],[550,-2.0,2.2],[1500,0.5,2.0],[3500,0.5,2.5],[8000,2.0,2.0],[12500,3.0,2.0]],
   pure:       [[52,8.5,1.4],[95,7.0,1.6],[220,-3.5,2.2],[550,-2.0,2.2],[1500,-0.5,2.0],[3500,-1.5,2.5],[8000,2.0,2.0],[12500,3.0,2.0]],
   flat:       [[125,0,1.41],[250,0,1.41],[500,0,1.41],[1000,0,1.41],[2000,0,1.41],[4000,0,1.41],[8000,0,1.41],[16000,0,1.41]],
@@ -418,7 +483,7 @@ function buildMixerTab() {
     const ch = idx + 1, card = document.createElement("div");
     card.className = "ios-card";
     let extras = "";
-    if (ch === 4) extras += `<div class="row"><span style="font-size:12px;color:var(--muted);">Input Source</span><div class="seg"><button id="segBt" class="active" onclick="uiSetCh4Source(false)">Bluetooth</button><button id="segAux" onclick="uiSetCh4Source(true)">3.5mm AUX</button></div></div>`;
+    if (ch === 4) extras += `<div class="row"><span style="font-size:12px;color:var(--muted);">CH4 Dual Input</span><span id="ch4PlugBadge" class="pill blue">BT + PS5 AUX Cable</span></div>`;
     if (ch <= 2) extras += `<div class="row"><span style="font-size:12px;color:var(--muted);">Sensitivity</span><div class="seg"><button id="segMic_${ch}" class="active" onclick="uiSetMicLine(${ch},false)">Mic</button><button id="segLine_${ch}" onclick="uiSetMicLine(${ch},true)">Line</button></div></div><div class="row"><span style="font-size:12px;">+48V Phantom Power</span><input type="checkbox" class="ios-switch" id="phChk_${ch}" onchange="uiSetPhantom(${ch},this.checked)" /></div>`;
     extras += `<div class="fader-ctrl"><span class="mono" style="width:94px;color:var(--muted)">Bass <b id="bLbl_${ch}">0.0</b></span><input type="range" id="bRng_${ch}" min="-9" max="9" step="1.8" value="0" oninput="uiSetTone(${ch},'bass',this.value)" /></div><div class="fader-ctrl"><span class="mono" style="width:94px;color:var(--muted)">Treb <b id="tLbl_${ch}">0.0</b></span><input type="range" id="tRng_${ch}" min="-9" max="9" step="1.8" value="0" oninput="uiSetTone(${ch},'treble',this.value)" /></div><div class="row"><span style="font-size:12px;">Channel EQ</span><div style="display:flex;align-items:center;gap:8px;"><select id="chPr_${ch}" onchange="uiSetChPreset(${ch},this.selectedIndex)" style="padding:4px 8px;font-size:12px;"></select><input type="checkbox" class="ios-switch" id="chEq_${ch}" onchange="uiSetChEq(${ch},this.checked)" /></div></div>`;
     if (ch <= 3) extras += `<div class="row-wrap" style="gap:6px;"><span class="mono" style="color:var(--muted)">FX:</span><span class="mono">Rev</span><input type="range" id="fx_${ch}_0" min="0" max="32" value="0" style="min-width:65px" oninput="uiSetFxSend(${ch},'reverb',this.value)"/><span class="mono">Cho</span><input type="range" id="fx_${ch}_1" min="0" max="32" value="0" style="min-width:65px" oninput="uiSetFxSend(${ch},'chorus',this.value)"/><span class="mono">Dly</span><input type="range" id="fx_${ch}_2" min="0" max="32" value="0" style="min-width:65px" oninput="uiSetFxSend(${ch},'delay',this.value)"/></div>`;
@@ -433,7 +498,7 @@ function buildMixerTab() {
 
 function buildEqTab() {
   const sec = document.getElementById("tab-eq");
-  sec.innerHTML = `<div class="ios-card"><div class="row"><div><div style="font-size:16px;font-weight:700;">8-Band Output EQ</div><div style="font-size:12px;color:var(--muted);">Master graphic parametric equalizer</div></div><input type="checkbox" class="ios-switch" id="eqEnChk" onchange="uiSetEqEnabled(this.checked)" /></div><div class="row"><span style="color:var(--muted);font-size:13px;">Speaker Preset</span><select id="eqPresetSel" onchange="uiSetEqPreset(this.selectedIndex)"></select></div><div class="row-wrap"><button class="jbl chip" onclick="uiApplyPresetCurve('deep')">Thumpy Clean</button><button class="chip" style="color:var(--amber)" onclick="uiApplyPresetCurve('allrounder')">All-Rounder Bass</button><button class="chip" onclick="uiApplyPresetCurve('pure')">Pure Heavy Bass</button><button class="chip" onclick="uiApplyPresetCurve('flat')">Flat</button></div><canvas id="eqCanvas" width="840" height="190"></canvas></div><div class="ios-card"><div class="sec-hdr"><span class="sec-title">EQ Bands (20 Hz &ndash; 20 kHz)</span><button class="blue chip" onclick="uiSendAllBands()">Send All</button></div><div id="eqBandsContainer" style="display:flex;flex-direction:column;gap:10px;"></div></div>`;
+  sec.innerHTML = `<div class="ios-card"><div class="row"><div><div style="font-size:16px;font-weight:700;">8-Band Output EQ</div><div style="font-size:12px;color:var(--muted);">Master graphic parametric equalizer</div></div><input type="checkbox" class="ios-switch" id="eqEnChk" onchange="uiSetEqEnabled(this.checked)" /></div><div class="row"><span style="color:var(--muted);font-size:13px;">Speaker Preset</span><select id="eqPresetSel" onchange="uiSetEqPreset(this.selectedIndex)"></select></div><div class="row-wrap"><button class="jbl chip" onclick="uiApplyPresetCurve('deep')">BT Music</button><button class="blue chip" onclick="uiApplyPresetCurve('ps5')">PS5 Game/Movie</button><button class="chip" style="color:var(--amber)" onclick="uiApplyPresetCurve('allrounder')">All-Rounder Bass</button><button class="chip" onclick="uiApplyPresetCurve('pure')">Pure Heavy Bass</button><button class="chip" onclick="uiApplyPresetCurve('flat')">Flat</button></div><canvas id="eqCanvas" width="840" height="190"></canvas></div><div class="ios-card"><div class="sec-hdr"><span class="sec-title">EQ Bands (20 Hz &ndash; 20 kHz)</span><button class="blue chip" onclick="uiSendAllBands()">Send All</button></div><div id="eqBandsContainer" style="display:flex;flex-direction:column;gap:10px;"></div></div>`;
   const pr = document.getElementById("eqPresetSel");
   PRESETS.forEach(p => { const o = document.createElement("option"); o.textContent = p; pr.appendChild(o); });
   const ec = document.getElementById("eqBandsContainer");
@@ -543,33 +608,35 @@ function renderSpeakerState(st, forceTabSync = false) {
   if (_activeTab === "home" || forceTabSync) {
     document.getElementById("spkTitle").textContent = st.connected ? "JBL EON ONE Compact" : "Speaker Offline";
     document.getElementById("spkSub").textContent = st.connected ? `Firmware ${st.firmware || "--"} • ${st.system_locked ? "Knobs Locked" : "Unlocked"}` : "Click Connect to manage over Bluetooth";
-    document.getElementById("ch4ModePill").textContent = st.ch4_source ? "CH4: 3.5mm AUX" : "CH4: Bluetooth";
+    document.getElementById("ch4ModePill").textContent = st.ch4_source ? "CH4: BT + PS5 AUX Cable" : "CH4: BT Only";
     document.getElementById("eqQuickBadge").textContent = `EQ: ${st.eq_enabled ? "ON" : "OFF"} (${PRESETS[st.eq_preset] || "Custom"})`;
     const hb = document.getElementById("headroomBadge"), ht = document.getElementById("headroomText"), arc = document.getElementById("ringArc");
     document.getElementById("ringDb").textContent = st.connected ? fmtDb(st.master_vol||0, true) : "-- dB";
     arc.setAttribute("stroke-dashoffset", String(264 * (1 - (st.connected ? Math.max(0.05, (st.master_vol||0)/32.0) : 0))));
     const maxBoost = st.eq_enabled && st.eq_bands ? Math.max(...st.eq_bands.map(b=>b.gain_db), 0) : 0;
-    const ch4Db = CH_DB[Math.min(32, (st.channel_vols||[0,0,0,0])[3]||0)], mDb = MASTER_DB[Math.min(32, st.master_vol||0)];
+    const ch4Idx = (st.channel_vols||[0,0,0,0])[3]||0;
+    const ch4Db = CH_DB[Math.min(32, ch4Idx)], mDb = MASTER_DB[Math.min(32, st.master_vol||0)];
     let ringColor = "#98989f";
     if (!st.connected) { hb.textContent = "STANDBY"; hb.className = "pill"; }
     else if (st.master_mute || mDb <= -80) { hb.textContent = "MUTED"; hb.className = "pill"; ht.textContent = "Master output is muted."; }
-    else if (!st.ch4_source) {
+    else if (ch4Idx >= 20) {
+      ringColor = "#0a84ff";
+      hb.textContent = "PS5 AUX BOOST"; hb.className = "pill blue";
+      ht.textContent = `PS5 Wired Profile: CH4 ${ch4Db >= 0 ? '+' : ''}${ch4Db} dB, Master ${mDb} dB, Max EQ +${maxBoost.toFixed(1)} dB.`;
+    } else {
       const net = ch4Db + mDb + maxBoost;
       if (net > 0.5) { ringColor = "#ff453a"; hb.textContent = "RED LIMITER RISK"; hb.className = "pill bad"; ht.textContent = `BT Sum ${net.toFixed(1)} dB (CH4 ${ch4Db} + Master ${mDb} + EQ +${maxBoost.toFixed(1)}). Lower CH4 or Master.`; }
       else if (net > -2.5) { ringColor = "#ff9f0a"; hb.textContent = "AMBER / TIGHT"; hb.className = "pill warn"; ht.textContent = `BT Sum ${net.toFixed(1)} dB. Clean for most tracks; heavy sub drops near threshold.`; }
-      else { ringColor = "#30d158"; hb.textContent = "GREEN HEADROOM"; hb.className = "pill ok"; ht.textContent = `Clean Headroom (${net.toFixed(1)} dB net). Bass drops stay crisp and green.`; }
-    } else {
-      ringColor = ch4Db < 0 ? "#ff9f0a" : "#30d158";
-      hb.textContent = ch4Db < 0 ? "AUX LOW GAIN" : "AUX GAIN OK"; hb.className = "pill " + (ch4Db < 0 ? "warn" : "ok");
-      ht.textContent = `AUX Mode: CH4 ${ch4Db} dB, Master ${mDb} dB, Max EQ +${maxBoost.toFixed(1)} dB.`;
+      else { ringColor = "#30d158"; hb.textContent = "GREEN HEADROOM"; hb.className = "pill ok"; ht.textContent = `BT Music Headroom (${net.toFixed(1)} dB net). Punchy bass stays crisp and green.`; }
     }
     arc.setAttribute("stroke", ringColor);
     const vols = st.channel_vols || [0,0,0,0], mutes = st.channel_mutes || [false,false,false,false];
     const quickHtml = [1,2,3,4].map(ch => {
-      const i = ch-1, v = vols[i], m = mutes[i], tag = ch===4 ? (st.ch4_source?"AUX":"BT") : (ch<=2 ? (st.mic_line&&st.mic_line[i]?"Line":"Mic") : "Inst");
+      const i = ch-1, v = vols[i], m = mutes[i], tag = ch===4 ? (st.ch4_source?"BT/PS5":"BT") : (ch<=2 ? (st.mic_line&&st.mic_line[i]?"Line":"Mic") : "Inst");
       return `<div class="row"><span style="font-size:13px;font-weight:600;">CH${ch} <span style="color:var(--muted);font-weight:400;">${tag}</span></span><span class="mono" style="color:${m?'var(--red)':'var(--fg)'}">${m?'MUTED':fmtDb(v,false)}</span></div>`;
     }).join("");
     if (quickHtml !== _lastQuickHtml) { _lastQuickHtml = quickHtml; document.getElementById("quickChList").innerHTML = quickHtml; }
+    updateActiveModeHighlight();
   }
 
   if (_builtTabs.mixer && (_activeTab === "mixer" || forceTabSync)) {
@@ -595,9 +662,8 @@ function renderSpeakerState(st, forceTabSync = false) {
         }
         if (ch <= 3 && st.fx_sends && st.fx_sends[i]) for (let fx=0; fx<3; fx++) document.getElementById(`fx_${ch}_${fx}`).value = st.fx_sends[i][fx];
         if (ch === 4) {
-          document.getElementById("segBt").classList.toggle("active", !st.ch4_source);
-          document.getElementById("segAux").classList.toggle("active", !!st.ch4_source);
-          document.getElementById("subLbl_4").textContent = st.ch4_source ? "3.5mm AUX Active" : "Bluetooth Audio Active";
+          document.getElementById("ch4PlugBadge").textContent = st.ch4_source ? "BT + PS5 AUX Cable Detected" : "BT Wireless Only";
+          document.getElementById("subLbl_4").textContent = (st.channel_vols?.[3] ?? 0) >= 20 ? "PS5 AUX Gain (+5 dB)" : "BT Music Headroom (-2 dB)";
         }
       }
     });
@@ -701,7 +767,6 @@ function nudgeVol(ch, delta) {
   el.value = nxt; onSlideVol(ch, nxt);
 }
 async function uiToggleMute(ch) { const cur = ch===0 ? appState.master_mute : appState.channel_mutes[ch-1]; try { await apiPost("set_mute", {ch, muted:!cur}); } catch (e) { logLocal("ERR", e.message); } }
-async function uiSetCh4Source(aux) { try { await apiPost("ch4_source", {aux}); } catch (e) { logLocal("ERR", e.message); } }
 async function uiSetMicLine(ch, line) { try { await apiPost("mic_line", {ch, line}); } catch (e) { logLocal("ERR", e.message); } }
 async function uiSetPhantom(ch, enabled) { try { await apiPost("phantom", {ch, enabled}); } catch (e) { logLocal("ERR", e.message); } }
 function uiSetTone(ch, which, dbVal) {
@@ -719,24 +784,115 @@ function uiSendBand(i) {
   const f = Number(document.getElementById("eqF_"+i).value), g = Number(document.getElementById("eqG_"+i).value), q = Number(document.getElementById("eqQ_"+i).value);
   coalesceOp("eq_"+i, () => apiPost("eq_band", {band:i, freq_hz:f, gain_db:g, q}));
 }
-async function uiSendAllBands() {
+async function uiSendAllBands(ensureAudible = false) {
   const bands = appState.eq_bands.map((b,i) => [Number(document.getElementById("eqF_"+i)?.value ?? b.freq_hz), Number(document.getElementById("eqG_"+i)?.value ?? b.gain_db), Number(document.getElementById("eqQ_"+i)?.value ?? b.q)]);
   const eqEn = document.getElementById("eqEnChk") ? document.getElementById("eqEnChk").checked : appState.eq_enabled;
-  return apiPost("eq_curve", {bands, enabled: eqEn});
+  return apiPost("eq_curve", {bands, enabled: eqEn, auto_connect: ensureAudible, ensure_audible: ensureAudible, address: document.getElementById("bleDevSelect")?.value});
 }
-async function uiApplyPresetCurve(key) {
-  try {
-    const curve = CURVES[key] || CURVES.deep;
-    appState.eq_bands = curve.map((b,i)=>({band:i, freq_hz:b[0], gain_db:b[1], q:b[2]}));
-    appState.eq_enabled = true;
-    if (_builtTabs.eq) {
-      curve.forEach((b,i)=>{ document.getElementById("eqF_"+i).value=b[0]; document.getElementById("eqG_"+i).value=b[1]; document.getElementById("eqQ_"+i).value=b[2]; onEqEdit(i); });
-      document.getElementById("eqEnChk").checked = true;
+function setModeStatus(text, tone = "") {
+  const box = document.getElementById("modeStatus");
+  if (!box) return;
+  box.textContent = text;
+  box.className = "mode-status" + (tone ? " " + tone : "");
+  box.classList.toggle("hidden", !text);
+}
+const MODE_IDS = ["modeBtn_bt","modeBtn_aux","modeBtn_clean","modeBtn_flat"];
+let _selectedModeId = "", _modePending = false, _modeReqSeq = 0;
+
+function setSelectedMode(activeId) {
+  _selectedModeId = activeId || "";
+  MODE_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const isSel = id === _selectedModeId;
+    el.classList.toggle("is-active", isSel);
+    el.setAttribute("aria-pressed", isSel ? "true" : "false");
+  });
+}
+function setModeButtonsBusy(busyId) {
+  _modePending = !!busyId;
+  MODE_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle("is-busy", id === busyId);
+  });
+}
+function updateActiveModeHighlight() {
+  if (_modePending || !appState.connected) return;
+  const bands = appState.eq_bands || [];
+  const f0 = bands[0]?.freq_hz, g0 = bands[0]?.gain_db, g2 = bands[2]?.gain_db;
+  const ch4v = (appState.channel_vols || [0,0,0,0])[3] ?? 0;
+  let detected = "";
+  if (!!appState.eq_enabled && Math.abs((g0 ?? 0) - 8.5) < 0.2 && f0 === 58) detected = "modeBtn_bt";
+  else if (!!appState.eq_enabled && bands.slice(0,8).every(b => Math.abs(b.gain_db) < 0.1)) detected = "modeBtn_flat";
+  else if (!appState.master_mute && !appState.channel_mutes?.[3] && Math.abs((g0 ?? 0) - 6.5) < 0.2) {
+    detected = (ch4v >= 20 || (g2 ?? -4.5) > -3.6) ? "modeBtn_aux" : "modeBtn_clean";
+  }
+  if (detected) setSelectedMode(detected);
+}
+function uiApplyPresetCurve(key) {
+  const btnId = key === "deep" ? "modeBtn_clean" : (key === "flat" ? "modeBtn_flat" : "");
+  const label = key === "deep" ? "Clean Headroom EQ" : (key === "flat" ? "Flat / Studio EQ" : (key === "ps5" ? "PS5 Cinema EQ" : "All-Rounder Heavy Bass EQ"));
+  const prevId = _selectedModeId, prevBands = appState.eq_bands, prevEq = appState.eq_enabled;
+  const seq = ++_modeReqSeq;
+  if (btnId) setSelectedMode(btnId);
+  setModeButtonsBusy(btnId);
+  setModeStatus(`${appState.connected ? "Applying" : "Connecting & applying"} ${label}...`);
+  coalesceOp("mode_switch", async () => {
+    try {
+      const curve = CURVES[key] || CURVES.deep;
+      appState.eq_bands = curve.map((b,i)=>({band:i, freq_hz:b[0], gain_db:b[1], q:b[2]}));
+      appState.eq_enabled = true;
+      if (_builtTabs.eq) {
+        curve.forEach((b,i)=>{ document.getElementById("eqF_"+i).value=b[0]; document.getElementById("eqG_"+i).value=b[1]; document.getElementById("eqQ_"+i).value=b[2]; onEqEdit(i); });
+        document.getElementById("eqEnChk").checked = true;
+      }
+      await uiSendAllBands(true);
+      if (seq !== _modeReqSeq) return;
+      if (btnId) setSelectedMode(btnId);
+      setModeStatus(`${label} active (Master ${fmtDb(appState.master_vol, true)}, CH4 ${fmtDb(appState.channel_vols?.[3] ?? 0, false)}).`, "ok");
+    } catch (e) {
+      if (seq === _modeReqSeq) {
+        appState.eq_bands = prevBands; appState.eq_enabled = prevEq;
+        setSelectedMode(prevId);
+        setModeStatus(e.message || String(e), "bad");
+      }
+      logLocal("ERR", e.message);
+    } finally {
+      if (seq === _modeReqSeq) setModeButtonsBusy("");
     }
-    await uiSendAllBands();
-  } catch (e) { logLocal("ERR", e.message); }
+  });
 }
-async function uiOptimize(mode) { try { await apiPost("optimize", {mode}); } catch (e) { logLocal("ERR", e.message); } }
+function uiOptimize(mode) {
+  const btnId = mode === "aux" ? "modeBtn_aux" : "modeBtn_bt";
+  const label = mode === "aux" ? "PS5 (3.5mm AUX)" : "BT Music (Default)";
+  const prevId = _selectedModeId;
+  const seq = ++_modeReqSeq;
+  setSelectedMode(btnId);
+  setModeButtonsBusy(btnId);
+  setModeStatus(`${appState.connected ? "Applying" : "Connecting & applying"} ${label}...`);
+  coalesceOp("mode_switch", async () => {
+    try {
+      await apiPost("optimize", {mode, auto_connect: true, address: document.getElementById("bleDevSelect")?.value});
+      if (seq !== _modeReqSeq) return;
+      setSelectedMode(btnId);
+      const mTxt = fmtDb(appState.master_vol, true), ch4Txt = fmtDb(appState.channel_vols?.[3] ?? 0, false);
+      if (mode === "aux") {
+        setModeStatus(`PS5 (3.5mm AUX) active • CH4 boosted to ${ch4Txt}, Master ${mTxt}, PS5 Cinema EQ ON.`, "ok");
+      } else {
+        setModeStatus(`BT Music active • Master ${mTxt}, CH4 ${ch4Txt}, Ducking OFF, +8.5 dB Heavy Bass EQ ON.`, "ok");
+      }
+    } catch (e) {
+      if (seq === _modeReqSeq) {
+        setSelectedMode(prevId);
+        setModeStatus(e.message || String(e), "bad");
+      }
+      logLocal("ERR", e.message);
+    } finally {
+      if (seq === _modeReqSeq) setModeButtonsBusy("");
+    }
+  });
+}
 async function uiSetDucking(enabled) { try { await apiPost("ducking", {enabled}); } catch (e) { logLocal("ERR", e.message); } }
 function uiDuckParam(param, val) { coalesceOp("duck_"+param, () => apiPost("ducking", {[param]:Number(val)})); }
 async function uiToggleDuckSensor(ch) { const cur = !!(appState.ducking_sensors||[true,true,true])[ch-1]; try { await apiPost("ducking_sensor", {ch, enabled:!cur}); } catch (e) { logLocal("ERR", e.message); } }

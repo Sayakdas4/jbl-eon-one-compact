@@ -22,9 +22,10 @@ import winreg
 import webview
 
 from jbl_eon_compact import (
-    DEEP_BASS_EQ_BANDS,
+    ALLROUNDER_HEAVY_BASS_EQ_BANDS,
     DEFAULT_SPEAKER_ADDR,
     EonOneCompactClient,
+    PS5_AUX_EQ_BANDS,
     SpeakerState,
     scan_for_speakers,
 )
@@ -117,6 +118,7 @@ class BridgeRuntime:
 
     def __init__(self, start_workers: bool = True):
         self.lock = threading.Lock()
+        self._cmd_lock = threading.Lock()
         self.loop = asyncio.new_event_loop()
         self.client: Optional[EonOneCompactClient] = None
         self.state = SpeakerState()
@@ -177,12 +179,39 @@ class BridgeRuntime:
         with self.lock:
             self.state = st
 
-    def _require_client(self) -> EonOneCompactClient:
-        if not self.client or not self.client.is_connected:
+    def _require_client(self, auto_connect: bool = False, address: Optional[str] = None) -> EonOneCompactClient:
+        if self.client and self.client.is_connected:
+            return self.client
+        if not auto_connect:
             raise RuntimeError("Speaker is not connected over BLE")
+        with self.lock:
+            target = address or (self.saved_devices[0]["address"] if self.saved_devices else DEFAULT_SPEAKER_ADDR)
+
+        async def _auto_conn() -> SpeakerState:
+            if self.client and self.client.is_connected:
+                await self.client.disconnect()
+            self.client = EonOneCompactClient(
+                target,
+                on_state_update=self._on_ble_state,
+                on_event=self.add_log,
+            )
+            return await self.client.connect(enable_notifications=True)
+
+        try:
+            st = self.run_coro(_auto_conn(), timeout=22.0)
+        except Exception as exc:
+            self.client = None
+            raise RuntimeError(
+                f"Could not connect to speaker BLE ({target}). Ensure speaker is powered ON and close JBL Pro Connect on your phone if open. ({exc})"
+            ) from exc
+        self._on_ble_state(st)
         return self.client
 
     def handle_command(self, body: dict[str, Any]) -> dict[str, Any]:
+        with self._cmd_lock:
+            return self._handle_command_locked(body)
+
+    def _handle_command_locked(self, body: dict[str, Any]) -> dict[str, Any]:
         action = str(body.get("action", ""))
         if action == "scan":
             devs = self.run_coro(scan_for_speakers(timeout=5.0), timeout=12.0)
@@ -223,7 +252,10 @@ class BridgeRuntime:
             self.add_log("BLE", "Disconnected from speaker.")
             return {"speaker": _serialize_speaker(self.client, self.state)}
 
-        c = self._require_client()
+        c = self._require_client(
+            auto_connect=bool(body.get("auto_connect", action in ("optimize", "eq_curve"))),
+            address=body.get("address"),
+        )
 
         if action == "refresh":
             st = self.run_coro(c.refresh_all())
@@ -264,8 +296,16 @@ class BridgeRuntime:
             st = c.state
         elif action == "eq_curve":
             bands = [(int(f), float(g), float(q)) for f, g, q in body["bands"][:8]]
-            self.run_coro(c.apply_output_eq_curve(bands, enable=bool(body.get("enabled", True)), verify=True))
-            st = c.state
+            ensure_audible = bool(body.get("ensure_audible", False))
+
+            async def _apply_curve():
+                if ensure_audible:
+                    await self._ensure_audible(c)
+                await c.apply_output_eq_curve(bands, enable=bool(body.get("enabled", True)), verify=True)
+                return c.state
+
+            st = self.run_coro(_apply_curve(), timeout=35.0)
+            self.add_log("CMD", f"Applied 8-band EQ curve (Master={st.master_vol}, CH4={st.channel_vols[3]}).")
         elif action == "ducking":
             self.run_coro(
                 c.set_ducking(
@@ -311,35 +351,56 @@ class BridgeRuntime:
             st = c.state
         elif action == "optimize":
             mode = str(body.get("mode", "bt"))
+            want_aux = mode == "aux"
+            target_curve = PS5_AUX_EQ_BANDS if want_aux else ALLROUNDER_HEAVY_BASS_EQ_BANDS
 
             async def _opt():
-                await c.set_master_mute(False)
-                await asyncio.sleep(0.03)
-                await c.set_channel_mute(4, False)
-                await asyncio.sleep(0.03)
-                await c.set_ducking(enabled=False)
-                await asyncio.sleep(0.04)
-                await c.set_ch4_source(mode == "aux")
-                await asyncio.sleep(0.04)
                 await c.set_channel_tone(4, bass_db=0.0, treble_db=0.0)
                 await asyncio.sleep(0.04)
                 for ch in (1, 2, 3):
                     await c.set_channel_volume(ch, 0)
                     await asyncio.sleep(0.03)
-                await c.set_channel_volume(4, 22 if mode == "aux" else 17)
-                await asyncio.sleep(0.04)
-                await c.set_master_volume(26)
-                await asyncio.sleep(0.04)
-                await c.apply_output_eq_curve(DEEP_BASS_EQ_BANDS, enable=True, verify=True)
+                await self._ensure_audible(c, target_master=26, target_ch4=22 if want_aux else 17)
+                await c.apply_output_eq_curve(target_curve, enable=True, verify=True)
                 return await c.refresh_all()
 
-            st = self.run_coro(_opt(), timeout=25.0)
-            self.add_log("CMD", f"Applied Optimize for {mode.upper()}.")
+            st = self.run_coro(_opt(), timeout=35.0)
+            self.add_log("CMD", f"Applied {'PS5 AUX' if want_aux else 'BT Music'} config (Master=26, CH4={22 if want_aux else 17}).")
         else:
             raise ValueError(f"Unknown action: {action}")
 
         self._on_ble_state(st)
         return {"speaker": _serialize_speaker(self.client, st)}
+
+    async def _ensure_audible(
+        self,
+        c: EonOneCompactClient,
+        *,
+        target_master: Optional[int] = None,
+        target_ch4: Optional[int] = None,
+    ) -> None:
+        """Unmute only if muted, disable ducking, and ensure audible Master/CH4 levels."""
+        if c.state.master_mute:
+            await c.set_master_mute(False)
+            await asyncio.sleep(0.03)
+        if c.state.channel_mutes[3]:
+            await c.set_channel_mute(4, False)
+            await asyncio.sleep(0.03)
+        if c.state.ducking_enabled:
+            await c.set_ducking(enabled=False)
+            await asyncio.sleep(0.03)
+        if target_ch4 is not None:
+            await c.set_channel_volume(4, target_ch4)
+            await asyncio.sleep(0.03)
+        elif c.state.channel_vols[3] < 8:
+            await c.set_channel_volume(4, 17)
+            await asyncio.sleep(0.03)
+        if target_master is not None:
+            await c.set_master_volume(target_master)
+            await asyncio.sleep(0.03)
+        elif c.state.master_vol < 12:
+            await c.set_master_volume(26)
+            await asyncio.sleep(0.03)
 
     def stop(self) -> None:
         self._stop_evt.set()

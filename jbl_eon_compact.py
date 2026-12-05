@@ -94,6 +94,30 @@ DEEP_BASS_EQ_BANDS = [
     (12500, 1.5, 2.00),
 ]
 
+# Default All-Rounder Heavy Bass 8-band Output EQ (matches preset_allrounder_heavy_bass.json)
+ALLROUNDER_HEAVY_BASS_EQ_BANDS = [
+    (58, 8.5, 1.50),
+    (95, 8.0, 1.70),
+    (220, -3.5, 2.20),
+    (550, -2.0, 2.20),
+    (1500, 0.5, 2.00),
+    (3500, 0.5, 2.50),
+    (8000, 2.0, 2.00),
+    (12500, 3.0, 2.00),
+]
+
+# PS5 3.5mm AUX Cinema & Game EQ (sub-bass punch + clear voice/footsteps)
+PS5_AUX_EQ_BANDS = [
+    (58, 6.5, 1.50),
+    (95, 6.0, 1.70),
+    (220, -3.0, 2.20),
+    (550, -1.0, 2.20),
+    (1500, 0.5, 2.00),
+    (3500, 1.0, 2.50),
+    (8000, 1.5, 2.00),
+    (12500, 2.0, 2.00),
+]
+
 FLAT_EQ_BANDS = [
     (125, 0.0, 1.41),
     (250, 0.0, 1.41),
@@ -981,8 +1005,6 @@ async def _cli_main() -> None:
         elif args.cmd == "optimize-bt":
             await client.set_ducking(enabled=False)
             await asyncio.sleep(0.04)
-            await client.set_ch4_source(False)  # Bluetooth
-            await asyncio.sleep(0.04)
             await client.set_channel_tone(4, bass_db=0.0, treble_db=0.0)
             await asyncio.sleep(0.04)
             for ch in (1, 2, 3):
@@ -995,7 +1017,7 @@ async def _cli_main() -> None:
             await asyncio.sleep(0.04)
             await client.set_master_volume(26)      # -6 dB (matches net -8 dB loudness cleanly)
             await asyncio.sleep(0.04)
-            verified = await client.apply_output_eq_curve(DEEP_BASS_EQ_BANDS, enable=True, verify=True)
+            verified = await client.apply_output_eq_curve(ALLROUNDER_HEAVY_BASS_EQ_BANDS, enable=True, verify=True)
             await client.refresh_all()
             preset_name = OUTPUT_EQ_PRESETS[client.state.eq_preset] if client.state.eq_preset < len(OUTPUT_EQ_PRESETS) else client.state.eq_preset
             print(f"Optimized Bluetooth Setup (enabled={client.state.eq_enabled}, preset={preset_name}, ducking={client.state.ducking_enabled}):")
@@ -1006,7 +1028,7 @@ async def _cli_main() -> None:
             if getattr(args, "disable_ducking", False):
                 await client.set_ducking(enabled=False)
                 await asyncio.sleep(0.05)
-            verified = await client.apply_output_eq_curve(DEEP_BASS_EQ_BANDS, enable=True, verify=True)
+            verified = await client.apply_output_eq_curve(ALLROUNDER_HEAVY_BASS_EQ_BANDS, enable=True, verify=True)
             preset_name = OUTPUT_EQ_PRESETS[client.state.eq_preset] if client.state.eq_preset < len(OUTPUT_EQ_PRESETS) else client.state.eq_preset
             print(f"Applied & verified Output EQ (enabled={client.state.eq_enabled}, preset={preset_name}, ducking_enabled={client.state.ducking_enabled}):")
             for b in verified:
