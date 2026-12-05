@@ -9,7 +9,7 @@ on:
       - ".github/workflows/build_android_apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -43,3 +43,15 @@ jobs:
         with:
           name: JBLEonCompact-android-apk
           path: artifacts_out/JBLEonCompact-android.apk
+
+      - name: Publish APK to GitHub Release (android-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest artifacts_out/JBLEonCompact-android.apk --clobber
+          else
+            gh release create android-latest artifacts_out/JBLEonCompact-android.apk \
+              --title "JBL EON ONE Compact — Android APK" \
+              --notes "Latest Kotlin + Jetpack Compose APK build for JBL EON ONE Compact."
+          fi
